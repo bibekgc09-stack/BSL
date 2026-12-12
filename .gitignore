@@ -1,0 +1,29 @@
+node_modules/
+.expo/
+dist/
+*.log
+.DS_Store
+
+# Expo
+.expo/
+dist/
+
+# TypeScript
+*.tsbuildinfo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env files (keep .env.example committed)
+.env
+.env.local
+.env.*.local
+
+# Android / iOS
+/build
+/android/app/build
+/ios/Pods/
+*.ipa
+*.apk
+*.aab
