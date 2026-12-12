@@ -29,7 +29,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   setCurrentUser: (user: User | null) => set({ currentUser: user }),
 
-  followUser: (userId: string) => 
+  followUser: (userId: string) =>
     set(state => {
       const followedUsers = new Map(state.followedUsers);
       followedUsers.set(userId, true);
@@ -43,11 +43,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return { followedUsers };
     }),
 
-  isFollowingUser: (userId: string) =>
-    get().followedUsers.has(userId),
-
-  isFollowingShop: (shopId: string) =>
-    get().followedShops.has(shopId),
+  isFollowingUser: (userId: string) => get().followedUsers.has(userId),
+  isFollowingShop: (shopId: string) => get().followedShops.has(shopId),
 
   toggleFollowUser: (userId: string) => {
     if (get().isFollowingUser(userId)) {
@@ -57,13 +54,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  toggleFollowShop: (shopId: string) => {
-    if (get().isFollowingShop(shopId)) {
-      get().unfollowUser(shopId);
-    } else {
-      get().followUser(shopId);
-    }
-  },
+  toggleFollowShop: (shopId: string) =>
+    set(state => {
+      const followedShops = new Map(state.followedShops);
+      if (followedShops.has(shopId)) {
+        followedShops.delete(shopId);
+      } else {
+        followedShops.set(shopId, true);
+      }
+      return { followedShops };
+    }),
 
   addToCart: (product: Product) =>
     set(state => {
@@ -79,10 +79,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   removeFromCart: (productId: string) =>
     set(state => ({
-      cart: state.cart.filter(item => item.productId !== productId)
+      cart: state.cart.filter(item => item.productId !== productId),
     })),
 
   clearCart: () => set({ cart: [] }),
-
   setProducts: (products: Product[]) => set({ products }),
 }));
