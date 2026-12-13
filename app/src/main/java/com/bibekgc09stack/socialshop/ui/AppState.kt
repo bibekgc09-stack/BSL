@@ -32,16 +32,38 @@ class AppState {
 
     var shopFilterId: String? by mutableStateOf(null)
 
+    var isRefreshing: Boolean by mutableStateOf(false)
+
+    var toastMessage: String? by mutableStateOf(null)
+
+    var toastActionLabel: String? by mutableStateOf(null)
+
+    var toastId: Int by mutableStateOf(0)
+
+    fun showToast(message: String, actionLabel: String? = null) {
+        toastMessage = message
+        toastActionLabel = actionLabel
+        toastId += 1
+    }
+
+    fun clearToast() {
+        toastMessage = null
+        toastActionLabel = null
+    }
+
     // ---------- Follow ----------
 
     fun isFollowing(id: String): Boolean = followedIds.contains(id)
 
     fun toggleFollow(id: String) {
-        followedIds = if (followedIds.contains(id)) {
-            followedIds - id
-        } else {
+        val nowFollowing = !followedIds.contains(id)
+        followedIds = if (nowFollowing) {
             followedIds + id
+        } else {
+            followedIds - id
         }
+        val name = MockData.userById(id)?.name ?: "Shop"
+        showToast(if (nowFollowing) "Following $name" else "Unfollowed $name")
     }
 
     fun followedShops(): List<User> =
@@ -97,6 +119,7 @@ class AppState {
                 if (line.productId == product.id) line.copy(qty = line.qty + qty) else line
             }
         }
+        showToast("Added to cart • ${product.title}", actionLabel = "View Cart")
     }
 
     fun changeQty(productId: String, newQty: Int) {
