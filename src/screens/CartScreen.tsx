@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, FlatList, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, FlatList, Text, TouchableOpacity, StyleSheet, StatusBar } from 'react-native';
 import { useAuthStore } from '../store/authStore';
 import { CartItem } from '../components/CartItem';
 
@@ -19,11 +19,19 @@ const CartScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.header}>Your Cart</Text>
-      
+      <StatusBar backgroundColor="#2196F3" barStyle="light-content" />
+
+      {/* Header */}
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>Your Cart</Text>
+        <Text style={styles.headerSubtitle}>
+          {cart.length} item{cart.length !== 1 ? 's' : ''} in cart
+        </Text>
+      </View>
+
       {cart.length === 0 ? (
         <View style={styles.empty}>
-          <Text style={styles.emptyText}>Cart is empty</Text>
+          <Text style={styles.emptyText}>Your cart is empty</Text>
           <Text style={styles.emptySubText}>Add some products to get started</Text>
         </View>
       ) : (
@@ -44,13 +52,16 @@ const CartScreen: React.FC = () => {
               );
             }}
             contentContainerStyle={styles.listContainer}
+            showsVerticalScrollIndicator={false}
           />
 
+          {/* Total Box */}
           <View style={styles.totalBox}>
             <View style={styles.totalRow}>
               <Text style={styles.totalLabel}>Total</Text>
               <Text style={styles.totalAmount}>₹{total.toFixed(2)}</Text>
             </View>
+            <View style={styles.divider} />
             <TouchableOpacity style={styles.checkoutBtn} activeOpacity={0.8}>
               <Text style={styles.checkoutText}>Proceed to Checkout</Text>
             </TouchableOpacity>
@@ -64,42 +75,60 @@ const CartScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
-    padding: 20,
+    backgroundColor: '#f5f5f5',
   },
   header: {
-    fontSize: 24,
+    backgroundColor: '#2196F3',
+    paddingTop: 48,
+    paddingBottom: 24,
+    paddingHorizontal: 20,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+  },
+  headerTitle: {
+    fontSize: 26,
     fontWeight: '700',
-    color: '#1e293b',
-    marginBottom: 20,
+    color: '#fff',
+    marginBottom: 8,
+  },
+  headerSubtitle: {
+    fontSize: 15,
+    color: '#BBDEFB',
   },
   empty: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    padding: 20,
   },
   emptyText: {
     fontSize: 20,
-    color: '#64748b',
+    fontWeight: '600',
+    color: '#757575',
+    marginBottom: 8,
   },
   emptySubText: {
     fontSize: 14,
-    color: '#94a3b8',
-    marginTop: 8,
+    color: '#9e9e9e',
+    textAlign: 'center',
   },
   listContainer: {
-    paddingBottom: 20,
+    padding: 16,
+    paddingTop: 20,
   },
   totalBox: {
     backgroundColor: '#fff',
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 20,
+    margin: 16,
+    elevation: 4,
     shadowColor: '#000',
-    shadowOpacity: 0.1,
     shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
-    elevation: 3,
-    marginTop: 'auto',
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
   },
   totalRow: {
     flexDirection: 'row',
@@ -110,23 +139,34 @@ const styles = StyleSheet.create({
   totalLabel: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#1e293b',
+    color: '#212121',
   },
   totalAmount: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#6366f1',
+    fontSize: 24,
+    fontWeight: '800',
+    color: '#2196F3',
+  },
+  divider: {
+    height: 1,
+    backgroundColor: '#e0e0e0',
+    marginBottom: 16,
   },
   checkoutBtn: {
-    backgroundColor: '#6366f1',
-    borderRadius: 10,
-    paddingVertical: 14,
+    backgroundColor: '#2196F3',
+    borderRadius: 8,
+    paddingVertical: 16,
     alignItems: 'center',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
   },
   checkoutText: {
     color: '#fff',
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '700',
+    letterSpacing: 0.5,
   },
 });
 
