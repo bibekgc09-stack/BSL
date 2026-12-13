@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,7 +36,7 @@ fun Modifier.bouncyClick(onClick: () -> Unit): Modifier {
         .graphicsLayer(scaleX = scale, scaleY = scale)
         .clickable(
             interactionSource = interactionSource,
-            indication = ripple(),
+            indication = null,
         ) { onClick() }
 }
 
