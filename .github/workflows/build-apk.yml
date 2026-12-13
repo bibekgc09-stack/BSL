@@ -31,6 +31,12 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Align Expo versions to SDK 52
+        run: npx expo install --fix
+
+      - name: Show resolved Expo versions
+        run: npm ls expo expo-modules-core expo-font react-native --depth=0 2>/dev/null || true
+
       - name: Generate Android project (Expo prebuild)
         run: npx expo prebuild --platform android --no-install
 
