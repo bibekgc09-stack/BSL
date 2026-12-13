@@ -1,29 +1,25 @@
-node_modules/
-.expo/
-dist/
-*.log
-.DS_Store
+# Gradle
+.gradle/
+build/
+app/build/
+crowd/
+.kotlin/
 
-# Expo
-.expo/
-dist/
+# Android Studio / IDE
+.idea/
+*.iml
+local.properties
 
-# TypeScript
-*.tsbuildinfo
+# APK / AAB
+*.apk
+*.aab
+*.apks
 
 # OS
 .DS_Store
 Thumbs.db
 
-# Env files (keep .env.example committed)
-.env
-.env.local
-.env.*.local
-
-# Android / iOS
-/build
-/android/app/build
-/ios/Pods/
-*.ipa
-*.apk
-*.aab
+# Node / Expo purani files (repo me reh gayi hongi to ignore)
+node_modules/
+.expo/
+dist/
