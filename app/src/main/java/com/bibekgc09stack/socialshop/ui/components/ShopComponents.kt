@@ -1,7 +1,5 @@
 package com.bibekgc09stack.socialshop.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -29,25 +27,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import com.bibekgc09stack.socialshop.data.MockData
 import com.bibekgc09stack.socialshop.ui.AppState
 import com.bibekgc09stack.socialshop.ui.theme.GradientPrimary
@@ -57,34 +47,18 @@ import com.bibekgc09stack.socialshop.ui.theme.TextGrey
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * Smooth image: optimized size pe decode hoti hai (scroll smooth rahega),
- * load hone se pehle peeche wala background dikhta hai — flicker nahi karti.
- * Manual fade-in ke liye onSuccess state use hota hai.
- */
+/** Image ke peeche halka background — load hote waqt blank flicker nahi aata. */
 @Composable
 fun SmoothImage(
     url: String,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
-    requestSize: Int = 600,
 ) {
-    val context = LocalContext.current
-    var loaded by remember(url) { mutableStateOf(false) }
-    val alpha by animateFloatAsState(
-        targetValue = if (loaded) 1f else 0f,
-        animationSpec = tween(350),
-        label = "smoothImage",
-    )
     AsyncImage(
-        model = ImageRequest.Builder(context)
-            .data(url)
-            .size(requestSize, requestSize)
-            .build(),
+        model = url,
         contentDescription = null,
         contentScale = contentScale,
-        modifier = modifier.graphicsLayer(alpha = alpha),
-        onSuccess = { loaded = true },
+        modifier = modifier.background(Color(0xFFEDEFF7)),
     )
 }
 
@@ -98,9 +72,7 @@ fun AvatarCircle(
         url = url,
         modifier = modifier
             .size(sizeDp.dp)
-            .clip(CircleShape)
-            .background(Color(0xFFEDEFF7)),
-        requestSize = 200,
+            .clip(CircleShape),
     )
 }
 
@@ -124,7 +96,6 @@ fun GradientAvatar(
                 .fillMaxSize()
                 .clip(CircleShape)
                 .background(Color.White),
-            requestSize = 200,
         )
     }
 }
