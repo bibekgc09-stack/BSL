@@ -706,7 +706,7 @@ fun ProductDetailScreen(state: AppState, product: Product) {
 
         Surface(
             color = Color.White,
-            shrinkElevation(),
+            shadowElevation = 10.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -784,8 +784,6 @@ fun ProductDetailScreen(state: AppState, product: Product) {
         }
     }
 }
-
-fun shrinkElevation(): androidx.compose.ui.unit.Dp = 10.dp
 
 @Composable
 private fun PerkRow(text: String) {
