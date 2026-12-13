@@ -16,10 +16,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -53,7 +53,6 @@ import com.bibekgc09stack.socialshop.ui.theme.DiscountRed
 import com.bibekgc09stack.socialshop.ui.theme.InkText
 import com.bibekgc09stack.socialshop.ui.theme.PinkAccent
 import com.bibekgc09stack.socialshop.ui.theme.PrimaryBlue
-import com.bibekgc09stack.socialshop.ui.theme.StarAmber
 import com.bibekgc09stack.socialshop.ui.theme.SuccessGreen
 import com.bibekgc09stack.socialshop.ui.theme.TextGrey
 import kotlinx.coroutines.delay
@@ -71,8 +70,8 @@ fun ProductCard(
     val offPercent = if (product.mrp > product.price) {
         ((product.mrp - product.price) * 100) / product.mrp
     } else 0
+    val ratingsCount = ((product.id.hashCode() and 0x7fffffff) % 2500 + 700)
 
-    // Heart pop animation
     val heartPop = remember { Animatable(1f) }
     LaunchedEffect(liked) {
         if (liked) {
@@ -81,7 +80,6 @@ fun ProductCard(
         }
     }
 
-    // Add-to-cart check morph
     var added by remember(product.id) { mutableStateOf(false) }
     val addBgColor by animateColorAsState(
         targetValue = if (added) SuccessGreen else PrimaryBlue,
@@ -112,7 +110,7 @@ fun ProductCard(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(150.dp)
+                        .height(140.dp)
                         .background(Color(0xFFEDEFF7)),
                 )
 
@@ -157,33 +155,6 @@ fun ProductCard(
                             .graphicsLayer(scaleX = heartPop.value, scaleY = heartPop.value),
                     )
                 }
-
-                Surface(
-                    color = Color.Black.copy(alpha = 0.55f),
-                    shape = RoundedCornerShape(50.dp),
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(8.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Star,
-                            contentDescription = null,
-                            tint = StarAmber,
-                            modifier = Modifier.size(12.dp),
-                        )
-                        Spacer(modifier = Modifier.padding(horizontal = 2.dp))
-                        Text(
-                            text = product.rating.toString(),
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
             }
 
             Column(modifier = Modifier.padding(12.dp)) {
@@ -192,39 +163,52 @@ fun ProductCard(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = InkText,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.height(36.dp),
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        color = SuccessGreen,
+                        shape = RoundedCornerShape(6.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = product.rating.toString(),
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(modifier = Modifier.padding(horizontal = 1.dp))
+                            Icon(
+                                imageVector = Icons.Filled.Star,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(11.dp),
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.padding(horizontal = 4.dp))
+                    Text(
+                        text = "($ratingsCount)",
+                        fontSize = 11.sp,
+                        color = TextGrey,
+                    )
                     if (shop != null) {
-                        AsyncImage(
-                            model = shop.avatar,
-                            contentDescription = shop.name,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(16.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFEDEFF7)),
-                        )
-                        Spacer(modifier = Modifier.padding(horizontal = 2.dp))
+                        Spacer(modifier = Modifier.padding(horizontal = 4.dp))
                         Text(
-                            text = shop.name,
+                            text = "• ${shop.name}",
                             fontSize = 11.sp,
                             color = TextGrey,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                    }
-                    if (state.isFollowing(product.shopId)) {
-                        Text(
-                            text = " • Following",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = PrimaryBlue,
                         )
                     }
                 }
@@ -233,27 +217,27 @@ fun ProductCard(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "₹${product.price}",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = InkText,
-                        )
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "₹${product.price}",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = InkText,
+                            )
+                            Spacer(modifier = Modifier.padding(horizontal = 4.dp))
                             Text(
                                 text = "₹${product.mrp}",
                                 fontSize = 11.sp,
                                 color = TextGrey,
                                 textDecoration = TextDecoration.LineThrough,
                             )
-                            Spacer(modifier = Modifier.padding(horizontal = 2.dp))
-                            Text(
-                                text = "$offPercent% off",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = SuccessGreen,
-                            )
                         }
+                        Text(
+                            text = if (product.price >= 499) "Free delivery" else "$offPercent% off • +₹49 delivery",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (product.price >= 499) SuccessGreen else TextGrey,
+                        )
                     }
                     Box(
                         modifier = Modifier
@@ -262,16 +246,16 @@ fun ProductCard(
                                 added = true
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             }
-                            .size(38.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
                             .background(addBgColor),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = if (added) Icons.Filled.Check else Icons.Filled.Add,
+                            imageVector = if (added) Icons.Filled.Check else Icons.Filled.ShoppingCart,
                             contentDescription = "Add to cart",
                             tint = Color.White,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(19.dp),
                         )
                     }
                 }
