@@ -1,7 +1,9 @@
 package com.bibekgc09stack.socialshop.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,8 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -23,6 +27,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -41,14 +47,23 @@ import com.bibekgc09stack.socialshop.ui.AppState
 import com.bibekgc09stack.socialshop.ui.Tab
 import com.bibekgc09stack.socialshop.ui.components.AppHeader
 import com.bibekgc09stack.socialshop.ui.components.CartItemCard
+import com.bibekgc09stack.socialshop.ui.theme.InkText
 import com.bibekgc09stack.socialshop.ui.theme.LightGreyBg
 import com.bibekgc09stack.socialshop.ui.theme.PrimaryBlue
+import com.bibekgc09stack.socialshop.ui.theme.SuccessGreen
 import com.bibekgc09stack.socialshop.ui.theme.TextGrey
+
+private const val FREE_DELIVERY_THRESHOLD = 499
+private const val DELIVERY_CHARGE = 49
 
 @Composable
 fun CartScreen(state: AppState) {
     var showOrderPlaced by remember { mutableStateOf(false) }
     val count = state.cartItemCount()
+    val subtotal = state.cartTotal()
+    val deliveryCharge = if (subtotal >= FREE_DELIVERY_THRESHOLD || subtotal == 0) 0 else DELIVERY_CHARGE
+    val grandTotal = subtotal + deliveryCharge
+    val progress = (subtotal.toFloat() / FREE_DELIVERY_THRESHOLD.toFloat()).coerceIn(0f, 1f)
     val subtitle = if (count == 1) "1 item in cart" else "$count items in cart"
 
     Column(
@@ -66,33 +81,48 @@ fun CartScreen(state: AppState) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Icon(
-                    imageVector = Icons.Filled.ShoppingCart,
-                    contentDescription = null,
-                    tint = Color(0xFFBDBDBD),
-                    modifier = Modifier.size(80.dp),
-                )
-                Spacer(modifier = Modifier.height(16.dp))
+                Box(
+                    modifier = Modifier
+                        .size(110.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFE0E7FF)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ShoppingCart,
+                        contentDescription = null,
+                        tint = PrimaryBlue,
+                        modifier = Modifier.size(52.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.height(18.dp))
                 Text(
                     text = "Your cart is empty",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF757575),
+                    color = InkText,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Add some products to get started",
+                    text = "Kuch achha sa add karo! Products explore karo",
                     color = TextGrey,
                     fontSize = 14.sp,
                 )
                 Spacer(modifier = Modifier.height(20.dp))
                 Button(
                     onClick = { state.tab = Tab.SHOP },
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(50.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                     elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50.dp))
+                        .clickable { state.tab = Tab.SHOP },
                 ) {
-                    Text("Browse Products", fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Browse Products",
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
                 }
             }
         } else {
@@ -114,44 +144,110 @@ fun CartScreen(state: AppState) {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                shape = RoundedCornerShape(16.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 16.dp),
+                shape = RoundedCornerShape(20.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 5.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
+                    if (subtotal >= FREE_DELIVERY_THRESHOLD) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(SuccessGreen),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                            Spacer(modifier = Modifier.padding(horizontal = 4.dp))
+                            Text(
+                                text = "You've unlocked FREE delivery!",
+                                color = SuccessGreen,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = "Add ₹${FREE_DELIVERY_THRESHOLD - subtotal} more for FREE delivery",
+                            color = InkText,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(50.dp)),
+                            color = SuccessGreen,
+                            trackColor = Color(0xFFE5E7EB),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+                    HorizontalDivider(color = Color(0xFFEEF0F6))
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    PriceRow(label = "Subtotal", value = "₹$subtotal")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(text = "Delivery", color = TextGrey, fontSize = 14.sp)
+                        if (deliveryCharge == 0) {
+                            Text(text = "FREE", color = SuccessGreen, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        } else {
+                            Text(text = "₹$deliveryCharge", color = InkText, fontSize = 14.sp)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    HorizontalDivider(color = Color(0xFFEEF0F6))
+                    Spacer(modifier = Modifier.height(12.dp))
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Total",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF212121),
+                            text = "Grand Total",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = InkText,
                         )
                         Text(
-                            text = "₹${state.cartTotal()}",
-                            fontSize = 24.sp,
+                            text = "₹$grandTotal",
+                            fontSize = 23.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = PrimaryBlue,
                         )
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    HorizontalDivider(color = Color(0xFFE0E0E0))
+
                     Spacer(modifier = Modifier.height(16.dp))
+
                     Button(
                         onClick = { showOrderPlaced = true },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp),
-                        shape = RoundedCornerShape(8.dp),
+                            .height(54.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
-                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
                     ) {
                         Text(
-                            text = "Proceed to Checkout",
+                            text = "Place Order  •  ₹$grandTotal",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                         )
@@ -165,7 +261,7 @@ fun CartScreen(state: AppState) {
         AlertDialog(
             onDismissRequest = { showOrderPlaced = false },
             title = { Text("Order placed") },
-            text = { Text("Dhanyavaad! Demo order successfully placed. Total amount: ₹${state.cartTotal()}") },
+            text = { Text("Dhanyavaad! Demo order successfully placed. Grand total: ₹$grandTotal") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -177,5 +273,16 @@ fun CartScreen(state: AppState) {
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun PriceRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(text = label, color = TextGrey, fontSize = 14.sp)
+        Text(text = value, color = InkText, fontSize = 14.sp)
     }
 }
