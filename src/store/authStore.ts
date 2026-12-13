@@ -20,8 +20,19 @@ type AuthState = {
   setProducts: (products: Product[]) => void;
 };
 
+const demoUser: User = {
+  id: 'user_1',
+  username: 'tech_lover',
+  avatar: 'https://ui-avatars.com/api/?name=Tech+Lover&background=2196F3&color=fff',
+  isShop: false,
+  name: 'Alex Johnson',
+  bio: 'Tech enthusiast and shopaholic',
+  followers: 156,
+  following: 89,
+};
+
 export const useAuthStore = create<AuthState>((set, get) => ({
-  currentUser: null,
+  currentUser: demoUser,
   followedUsers: new Map(),
   followedShops: new Map(),
   cart: [],
