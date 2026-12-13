@@ -66,6 +66,10 @@ fun CartScreen(state: AppState) {
     var showOrderPlaced by remember { mutableStateOf(false) }
     val count = state.cartItemCount()
     val subtotal = state.cartTotal()
+    val savings = state.cart.sumOf { line ->
+        val p = MockData.productById(line.productId)
+        if (p != null) (p.mrp - p.price) * line.qty else 0
+    }
     val deliveryCharge = if (subtotal >= FREE_DELIVERY_THRESHOLD || subtotal == 0) 0 else DELIVERY_CHARGE
     val grandTotal = subtotal + deliveryCharge
     val progress = (subtotal.toFloat() / FREE_DELIVERY_THRESHOLD.toFloat()).coerceIn(0f, 1f)
@@ -239,6 +243,26 @@ fun CartScreen(state: AppState) {
                             modifier = Modifier.animateContentSize(
                                 spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)
                             ),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "You're saving on this order",
+                            color = SuccessGreen,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = "₹$savings",
+                            color = SuccessGreen,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
                         )
                     }
 
