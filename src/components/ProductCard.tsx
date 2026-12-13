@@ -20,34 +20,55 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   return (
     <View style={styles.card}>
-      <Image source={{ uri: product.image }} style={styles.image} resizeMode="cover" />
+      {/* Product Image */}
+      <View style={styles.imageContainer}>
+        <Image source={{ uri: product.image }} style={styles.image} resizeMode="cover" />
+      </View>
+
       <View style={styles.info}>
+        {/* Title + Price */}
         <View style={styles.row}>
-          <Text style={styles.title}>{product.title}</Text>
-          <Text style={styles.price}>${product.price}</Text>
+          <Text style={styles.title} numberOfLines={1}>{product.title}</Text>
+          <Text style={styles.price}>₹{product.price}</Text>
         </View>
-        <Text style={styles.description}>{product.description}</Text>
+
+        {/* Description */}
+        <Text style={styles.description} numberOfLines={2}>{product.description}</Text>
+
+        {/* Rating */}
         <View style={styles.rating}>
           {Array(5).fill(0).map((_, i) => (
             <Text key={i} style={styles.star}>⭐</Text>
           ))}
           <Text style={styles.ratingNum}>{product.rating}</Text>
         </View>
+
+        {/* Category tag */}
+        <View style={styles.categoryContainer}>
+          <Text style={styles.category}>{product.category}</Text>
+        </View>
       </View>
 
+      {/* Follow Shop button */}
       {showFollow && (
         <TouchableOpacity
           onPress={() => toggleFollowShop(product.shopId)}
-          style={styles.followBtn}
+          style={[styles.followBtn, isFollowingShop ? styles.followBtnFollowing : styles.followBtnDefault]}
+          activeOpacity={0.8}
         >
-          <Text style={styles.followText}>
+          <Text style={[styles.followText, isFollowingShop ? styles.followTextFollowing : styles.followTextDefault]}>
             {isFollowingShop ? 'Following' : 'Follow Shop'}
           </Text>
         </TouchableOpacity>
       )}
 
+      {/* Add to Cart button */}
       {showCart && (
-        <TouchableOpacity onPress={() => addToCart(product)} style={styles.cartBtn}>
+        <TouchableOpacity
+          onPress={() => addToCart(product)}
+          style={styles.cartBtn}
+          activeOpacity={0.8}
+        >
           <Text style={styles.cartText}>Add to Cart</Text>
         </TouchableOpacity>
       )}
@@ -55,24 +76,34 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   );
 };
 
-const styles = {
+const styles = StyleSheet.create({
   card: {
     backgroundColor: '#fff',
-    borderRadius: 12,
+    borderRadius: 16,
     overflow: 'hidden',
+    // Android elevation
+    elevation: 4,
+    // iOS shadow
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
     marginBottom: 16,
+    marginHorizontal: 0,
+  },
+  imageContainer: {
+    width: '100%',
+    height: 200,
+    backgroundColor: '#f5f5f5',
   },
   image: {
     width: '100%',
-    height: 180,
+    height: '100%',
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
   },
   info: {
-    padding: 12,
+    padding: 16,
   },
   row: {
     flexDirection: 'row',
@@ -81,60 +112,99 @@ const styles = {
     marginBottom: 8,
   },
   title: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  price: {
-    color: '#6366f1',
     fontSize: 18,
     fontWeight: '700',
+    color: '#212121',
+    flex: 1,
+    marginRight: 8,
+  },
+  price: {
+    color: '#2196F3',
+    fontSize: 20,
+    fontWeight: '800',
   },
   description: {
-    fontSize: 13,
-    color: '#64748b',
+    fontSize: 14,
+    color: '#757575',
     marginTop: 4,
+    lineHeight: 20,
   },
   rating: {
     flexDirection: 'row',
-    marginTop: 4,
+    alignItems: 'center',
+    marginTop: 12,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#e0e0e0',
   },
   star: {
-    color: '#f59e0b',
-    fontSize: 12,
+    color: '#FFC107',
+    fontSize: 16,
     marginRight: 2,
   },
   ratingNum: {
-    color: '#64748b',
-    fontSize: 12,
-    marginLeft: 4,
+    color: '#757575',
+    fontSize: 14,
+    marginLeft: 6,
     fontWeight: '500',
   },
-  followBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#6366f1',
-    marginTop: 8,
-    alignSelf: 'flex-start',
+  categoryContainer: {
+    marginTop: 10,
   },
-  followText: {
+  category: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#6366f1',
+    color: '#2196F3',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
-  cartBtn: {
+  followBtn: {
+    marginTop: 12,
     paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    backgroundColor: '#6366f1',
-    marginTop: 8,
+    paddingHorizontal: 16,
+    borderRadius: 20,
     alignSelf: 'flex-start',
-    marginBottom: 8,
+    borderWidth: 1,
+    elevation: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
   },
-  cartText: {
-    color: '#fff',
+  followBtnDefault: {
+    backgroundColor: '#fff',
+    borderColor: '#2196F3',
+  },
+  followBtnFollowing: {
+    backgroundColor: '#E3F2FD',
+    borderColor: '#2196F3',
+  },
+  followText: {
     fontSize: 13,
     fontWeight: '600',
   },
-};
+  followTextDefault: {
+    color: '#2196F3',
+  },
+  followTextFollowing: {
+    color: '#1976D2',
+  },
+  cartBtn: {
+    marginTop: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    backgroundColor: '#2196F3',
+    alignSelf: 'flex-start',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+  },
+  cartText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+});
