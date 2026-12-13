@@ -20,22 +20,18 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   return (
     <View style={styles.card}>
-      {/* Product Image */}
       <View style={styles.imageContainer}>
         <Image source={{ uri: product.image }} style={styles.image} resizeMode="cover" />
       </View>
 
       <View style={styles.info}>
-        {/* Title + Price */}
         <View style={styles.row}>
           <Text style={styles.title} numberOfLines={1}>{product.title}</Text>
           <Text style={styles.price}>₹{product.price}</Text>
         </View>
 
-        {/* Description */}
         <Text style={styles.description} numberOfLines={2}>{product.description}</Text>
 
-        {/* Rating */}
         <View style={styles.rating}>
           {Array(5).fill(0).map((_, i) => (
             <Text key={i} style={styles.star}>⭐</Text>
@@ -43,13 +39,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <Text style={styles.ratingNum}>{product.rating}</Text>
         </View>
 
-        {/* Category tag */}
         <View style={styles.categoryContainer}>
           <Text style={styles.category}>{product.category}</Text>
         </View>
       </View>
 
-      {/* Follow Shop button */}
       {showFollow && (
         <TouchableOpacity
           onPress={() => toggleFollowShop(product.shopId)}
@@ -62,7 +56,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         </TouchableOpacity>
       )}
 
-      {/* Add to Cart button */}
       {showCart && (
         <TouchableOpacity
           onPress={() => addToCart(product)}
@@ -81,15 +74,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderRadius: 16,
     overflow: 'hidden',
-    // Android elevation
     elevation: 4,
-    // iOS shadow
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
     shadowRadius: 8,
     marginBottom: 16,
-    marginHorizontal: 0,
   },
   imageContainer: {
     width: '100%',
@@ -99,11 +89,10 @@ const styles = StyleSheet.create({
   image: {
     width: '100%',
     height: '100%',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
   },
   info: {
     padding: 16,
+    paddingBottom: 4,
   },
   row: {
     flexDirection: 'row',
@@ -159,6 +148,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   followBtn: {
+    marginHorizontal: 16,
     marginTop: 12,
     paddingVertical: 8,
     paddingHorizontal: 16,
@@ -190,7 +180,9 @@ const styles = StyleSheet.create({
     color: '#1976D2',
   },
   cartBtn: {
+    marginHorizontal: 16,
     marginTop: 12,
+    marginBottom: 16,
     paddingVertical: 12,
     paddingHorizontal: 24,
     borderRadius: 8,
