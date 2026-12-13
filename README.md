@@ -1,125 +1,93 @@
-# SocialShopApp 🛍️👥
+# SocialShopApp — Android Kotlin (Native) 🛍️👥
 
-A modern **Social Media + Shopping Hybrid App** built with React Native & Expo — featuring **Follow/Unfollow** actions for users and shops — just like Instagram meets Amazon.
-
-> ⭐ **Made with ❤️ for seamless social commerce experience.**
+**Pure native Android app — Kotlin + Jetpack Compose + Material 3.**
+React Native/Expo wala purana version isse replace ho gaya hai.
+Is APK ko koi Metro server nahi chahiye — phone me seedha install karo, app chalega.
 
 ## ✨ Features
 
-- **Follow Users & Shops**: Tap "Follow" to follow creators / shops instantly
-- **Social Feed**: Products from followed shops shown in personalized home
-- **Smart Shopping**: Product cards with ratings, prices, and Add to Cart
-- **Cart Management**: Manage quantity, remove items, see total
-- **User Profiles**: See followers/following stats, edit profile
-- **Product Details**: Rich product page with follow shop button
-- **State Management**: Zustand (lightweight, fast)
-- **TypeScript**: Fully typed for reliability
+- **Follow / Unfollow** — users aur shops dono ko (neela button → Following)
+- **Home feed** — products with photos, rating, price
+- **Shop screen** — har card pe "Follow Shop" + "Add to Cart"
+- **Product detail** — badi photo, shop info, Follow Shop, Add to Cart, Buy Now
+- **Cart** — quantity +/−, remove, total, checkout (demo order dialog)
+- **Profile** — avatar, followers/following stats, followed shops list (unfollow yahi se)
+- **Bottom navigation** — Home / Shop / Cart (badge count ke saath) / Profile
+- **Design** — Material 3, har card pe proper elevation (4–8dp shadows), rounded corners
 
-## 🚀 Quick Start
+## 🛠️ Tech Stack
 
-```bash
-# Clone repo
-git clone https://github.com/bibekgc09-stack/BSL.git
-cd BSL
-
-# Install dependencies
-npm install
-
-# Start Expo dev server
-npm start
-```
-
-Scan QR with **Expo Go** app to run on phone instantly!
-
-### Scripts
-
-| Command | Description |
-|---------|-------------|
-| `npm start` | Start Expo dev server |
-| `npm run android` | Run on Android |
-| `npm run ios` | Run on iOS |
-| `npm run web` | Run in browser |
-| `npm run lint` | Run ESLint |
-| `npm test` | Run tests |
+| Cheez | Version |
+|---|---|
+| Kotlin | 2.0.21 |
+| Jetpack Compose + Material 3 | Compose BOM 2024.09.03 |
+| Android Gradle Plugin | 8.7.3 |
+| Gradle | 8.9 |
+| Java | 17 |
+| minSdk / targetSdk | 24 / 34 (compileSdk 35) |
+| Image loading | Coil Compose 2.7.0 |
+| Package name | `com.bibekgc09stack.socialshop` |
 
 ## 📁 Project Structure
 
 ```
-SocialShopApp/
-├── App.tsx                  # Main navigation (Stack)
-├── src/
-│   ├── components/
-│   │   ├── FollowButton.tsx # Follow/Unfollow toggle
-│   │   ├── ProductCard.tsx  # Product + Follow Shop
-│   │   └── CartItem.tsx     # Cart row with qty controls
-│   ├── screens/
-│   │   ├── HomeScreen.tsx        # Personalized feed
-│   │   ├── ShopScreen.tsx        # Shopping + follow shops
-│   │   ├── ProductDetailScreen.tsx
-│   │   ├── CartScreen.tsx
-│   │   └── UserProfileScreen.tsx
-│   ├── store/
-│   │   └── authStore.ts     # Zustand store (user, follow, cart)
-│   ├── hooks/
-│   │   └── useAuth.ts       # Auth + follow helpers
-│   └── types.ts
-├── .github/workflows/ci.yml # CI/CD pipeline
-├── package.json
-└── tsconfig.json
+BSL-Kotlin (repo root)
+├── settings.gradle.kts
+├── build.gradle.kts            # plugin versions (AGP, Kotlin, Compose)
+├── gradle.properties
+├── app/
+│   ├── build.gradle.kts        # android config + dependencies
+│   ├── proguard-rules.pro
+│   └── src/main/
+│       ├── AndroidManifest.xml
+│       └── java/com/bibekgc09stack/socialshop/
+│           ├── MainActivity.kt          # app entry + bottom nav
+│           ├── data/Models.kt           # User, Product, CartLine + mock data
+│           └── ui/
+│               ├── AppState.kt          # follow + cart state logic
+│               ├── theme/Theme.kt       # Material 3 colors
+│               ├── components/
+│               │   ├── AppHeader.kt     # neela header (elevation)
+│               │   ├── FollowButton.kt  # Follow/Following button
+│               │   ├── ProductCard.kt   # product card (elevation 6dp)
+│               │   └── CartItemCard.kt  # cart row
+│               └── screens/
+│                   ├── HomeScreen.kt
+│                   ├── ShopScreen.kt
+│                   ├── CartScreen.kt
+│                   ├── ProductDetailScreen.kt
+│                   └── ProfileScreen.kt
+└── .github/workflows/build-apk.yml   # APK build workflow
 ```
 
-## 🔄 How Follow Works
+## 🚀 APK Download (GitHub Actions)
 
-1. **FollowButton** component uses `toggleFollowUser(userId)`
-2. Store keeps `Map<userId, boolean>` for instant lookup
-3. Button shows **"Follow"** (blue) → **"Following"** (white)
-4. Tap again → Unfollow
-5. Works for both **Users** and **Shops**
+1. Repo ke **Actions** tab me jao → **Build APK (Kotlin)**
+2. Latest successful run kholo → neeche **Artifacts** me `SocialShopApp-APK-Kotlin-Release.zip` download karo
+3. Zip extract karo → `app-release.apk` phone me install karo 📱
 
-Example:
-```tsx
-import { FollowButton } from './src/components/FollowButton';
+Har `main` branch push pe APK auto ban jata hai (bina kisi token/secret ke).
 
-<FollowButton userId="user_123" />
-<FollowButton userId={product.shopId} label="Follow Shop" />
+## 💻 Local me chalana
+
+```bash
+# Android Studio me project folder kholo, ya terminal se:
+gradle assembleRelease     # release APK banega (debug key se signed, installable)
+# APK location:
+# app/build/outputs/apk/release/app-release.apk
+
+gradle assembleDebug       # debug APK
+gradle installDebug        # phone/emulator connected ho to install
 ```
 
-Anyone can get notified when followed shops post new products!
+Zaroori tools: **JDK 17** + **Android SDK platform 35**.
 
-## 🛠️ Tech Stack
+## 📝 Note
 
-- **React Native** 0.76 + **Expo** 52
-- **TypeScript** strict mode
-- **Zustand** state management
-- **React Navigation** (Stack)
-- **GitHub Actions** CI/CD
-
-## 📱 Screens
-
-### 1. Home
-Personalized product feed. Followed shops' products highlighted.
-
-### 2. Shop
-Browse all products. Tap "Follow Shop" on any card to follow.
-
-### 3. Product Detail
-Full info, rating, follow shop, Add to Cart / Buy Now.
-
-### 4. Cart
-Quantity controls, remove, total, checkout button.
-
-### 5. Profile
-Avatar, bio, following/followers count, followed shops list.
-
-## 👥 Contribution
-
-Fork → Branch → PR. Make sure `npm run lint` passes!
-
-## 📄 License
-
-MIT
+- Release APK abhi **debug keystore** se signed hai taaki seedha install ho sake.
+  Play Store pe daalna ho to apni release keystore bana kar `app/build.gradle.kts` me `signingConfigs` me lagana.
+- Data abhi demo (mock) hai — backend lagana ho to `MockData` ko API calls se replace karna hoga.
 
 ---
 
-**Made by [@bibekgc09-stack](https://github.com/bibekgc09-stack).** 
-Follow me on GitHub & keep building! 🚀
+**Made by [@bibekgc09-stack](https://github.com/bibekgc09-stack)** — ab Android Kotlin (KT) me! 🚀
