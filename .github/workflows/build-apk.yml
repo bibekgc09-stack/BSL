@@ -42,6 +42,39 @@ jobs:
         with:
           gradle-version: "8.13"
 
+      - name: Debug Java + manifest parsing
+        run: |
+          echo "===== JAVA VERSION ====="
+          java -version 2>&1
+          echo "JAVA_HOME=$JAVA_HOME"
+          echo "===== MANIFEST cat -A ====="
+          cat -A app/src/main/AndroidManifest.xml
+          echo "===== JAVA NAMESPACE PARSE TEST ====="
+          cat > /tmp/TestNs.java <<'EOF'
+          import javax.xml.parsers.*;
+          import org.w3c.dom.*;
+          import java.io.*;
+          public class TestNs {
+            public static void main(String[] a) throws Exception {
+              DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
+              f.setNamespaceAware(true);
+              Document d = f.newDocumentBuilder().parse(new File("app/src/main/AndroidManifest.xml"));
+              NodeList nl = d.getElementsByTagName("uses-permission");
+              Element e = (Element) nl.item(0);
+              System.out.println("NS_LOOKUP=[" + e.getAttributeNS("http://www.android.com/apk/res/android", "name") + "]");
+              System.out.println("QUALIFIED_LOOKUP=[" + e.getAttribute("android:name") + "]");
+              NamedNodeMap m = e.getAttributes();
+              for (int i = 0; i < m.getLength(); i++) {
+                Node at = m.item(i);
+                System.out.println("ATTR ns=" + at.getNamespaceURI() + " local=" + at.getLocalName() + " qualified=" + at.getNodeName() + " value=" + at.getNodeValue());
+              }
+              Element root = d.getDocumentElement();
+              System.out.println("ROOT nsURI=" + root.getNamespaceURI() + " tag=" + root.getTagName());
+            }
+          }
+          EOF
+          javac -d /tmp /tmp/TestNs.java && java -cp /tmp TestNs
+
       - name: Build Release APK
         run: gradle assembleRelease --no-daemon --stacktrace
 
