@@ -38,14 +38,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.bibekgc09stack.socialshop.data.MockData
 import com.bibekgc09stack.socialshop.data.Product
 import com.bibekgc09stack.socialshop.ui.AppState
@@ -104,14 +102,13 @@ fun ProductCard(
     ) {
         Column {
             Box {
-                AsyncImage(
-                    model = product.image,
-                    contentDescription = product.title,
-                    contentScale = ContentScale.Crop,
+                SmoothImage(
+                    url = product.image,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(140.dp)
                         .background(Color(0xFFEDEFF7)),
+                    requestSize = 500,
                 )
 
                 if (offPercent > 0) {

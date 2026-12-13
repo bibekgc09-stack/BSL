@@ -25,12 +25,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.bibekgc09stack.socialshop.data.CartLine
 import com.bibekgc09stack.socialshop.data.MockData
 import com.bibekgc09stack.socialshop.data.Product
@@ -58,14 +56,13 @@ fun CartItemCard(
             modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AsyncImage(
-                model = product.image,
-                contentDescription = product.title,
-                contentScale = ContentScale.Crop,
+            SmoothImage(
+                url = product.image,
                 modifier = Modifier
                     .size(72.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(Color(0xFFEDEFF7)),
+                requestSize = 300,
             )
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -145,7 +142,7 @@ fun CartItemCard(
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = "₹${product.price * line.qty}",
-                fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.ExtraBold,
                     color = InkText,
                     fontSize = 15.sp,
                 )
