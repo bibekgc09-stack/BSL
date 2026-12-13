@@ -1,7 +1,6 @@
 package com.bibekgc09stack.socialshop.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,10 +38,10 @@ import coil.compose.AsyncImage
 import com.bibekgc09stack.socialshop.data.MockData
 import com.bibekgc09stack.socialshop.ui.AppState
 import com.bibekgc09stack.socialshop.ui.Tab
-import com.bibekgc09stack.socialshop.ui.components.AvatarCircle
 import com.bibekgc09stack.socialshop.ui.components.CategoryChipsRow
 import com.bibekgc09stack.socialshop.ui.components.GradientAvatar
 import com.bibekgc09stack.socialshop.ui.components.ProductsGrid
+import com.bibekgc09stack.socialshop.ui.components.bouncyClick
 import com.bibekgc09stack.socialshop.ui.theme.GradientPrimary
 import com.bibekgc09stack.socialshop.ui.theme.InkText
 import com.bibekgc09stack.socialshop.ui.theme.LightGreyBg
@@ -56,7 +55,6 @@ fun HomeScreen(state: AppState) {
             .fillMaxSize()
             .background(LightGreyBg),
     ) {
-        // ---- Gradient header with greeting + search ----
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -81,12 +79,12 @@ fun HomeScreen(state: AppState) {
                     }
                     Box(
                         modifier = Modifier
+                            .bouncyClick { state.tab = Tab.PROFILE }
                             .size(46.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.25f))
                             .padding(2.dp)
-                            .clip(CircleShape)
-                            .clickable { state.tab = Tab.PROFILE },
+                            .clip(CircleShape),
                     ) {
                         AsyncImage(
                             model = state.currentUser.avatar,
@@ -152,7 +150,6 @@ fun HomeScreen(state: AppState) {
             }
         }
 
-        // ---- Shop stories ----
         Column(modifier = Modifier.padding(top = 18.dp)) {
             Text(
                 text = "Shops to follow",
@@ -171,7 +168,7 @@ fun HomeScreen(state: AppState) {
                     val following = state.isFollowing(shop.id)
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.clickable {
+                        modifier = Modifier.bouncyClick {
                             state.shopFilterId = if (active) null else shop.id
                             state.tab = Tab.SHOP
                         },

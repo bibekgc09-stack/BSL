@@ -2,7 +2,6 @@ package com.bibekgc09stack.socialshop.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -40,6 +39,7 @@ import com.bibekgc09stack.socialshop.ui.components.CategoryChipsRow
 import com.bibekgc09stack.socialshop.ui.components.FollowButton
 import com.bibekgc09stack.socialshop.ui.components.GradientAvatar
 import com.bibekgc09stack.socialshop.ui.components.ProductsGrid
+import com.bibekgc09stack.socialshop.ui.components.bouncyClick
 import com.bibekgc09stack.socialshop.ui.theme.InkText
 import com.bibekgc09stack.socialshop.ui.theme.LightGreyBg
 import com.bibekgc09stack.socialshop.ui.theme.PrimaryBlue
@@ -84,9 +84,10 @@ fun ShopScreen(state: AppState) {
                     border = if (selected) BorderStroke(2.dp, PrimaryBlue) else null,
                     modifier = Modifier
                         .width(172.dp)
-                        .clickable {
+                        .bouncyClick {
                             state.shopFilterId = if (selected) null else shop.id
-                        },
+                        }
+                        .clip(RoundedCornerShape(20.dp)),
                 ) {
                     Column(
                         modifier = Modifier
@@ -137,7 +138,7 @@ fun ShopScreen(state: AppState) {
                 Surface(
                     color = Color(0xFFE0E7FF),
                     shape = RoundedCornerShape(50.dp),
-                    modifier = Modifier.clip(RoundedCornerShape(50.dp)).clickable { state.shopFilterId = null },
+                    modifier = Modifier.bouncyClick { state.shopFilterId = null },
                 ) {
                     Row(
                         modifier = Modifier.padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),

@@ -5,9 +5,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -31,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.bibekgc09stack.socialshop.data.MockData
 import com.bibekgc09stack.socialshop.ui.AppState
 import com.bibekgc09stack.socialshop.ui.Tab
 import com.bibekgc09stack.socialshop.ui.screens.CartScreen
@@ -78,7 +87,11 @@ fun SocialShopApp() {
 
     Scaffold(
         bottomBar = {
-            if (selected == null) {
+            AnimatedVisibility(
+                visible = selected == null,
+                enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
+                exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
+            ) {
                 NavigationBar(
                     containerColor = Color.White,
                     tonalElevation = 8.dp,
@@ -92,7 +105,12 @@ fun SocialShopApp() {
                                     BadgedBox(
                                         badge = {
                                             Badge {
-                                                Text(state.cartItemCount().toString())
+                                                Text(
+                                                    text = state.cartItemCount().toString(),
+                                                    modifier = Modifier.animateContentSize(
+                                                        spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium)
+                                                    ),
+                                                )
                                             }
                                         },
                                     ) {
@@ -128,21 +146,34 @@ fun SocialShopApp() {
         },
     ) { paddingValues ->
         Box(modifier = Modifier.padding(paddingValues)) {
-            if (selected != null) {
-                ProductDetailScreen(state = state, product = selected)
-            } else {
-                AnimatedContent(
-                    targetState = state.tab,
-                    transitionSpec = {
-                        fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(220))
-                    },
-                    label = "tab-transition",
-                ) { currentTab ->
-                    when (currentTab) {
-                        Tab.HOME -> HomeScreen(state)
-                        Tab.SHOP -> ShopScreen(state)
-                        Tab.CART -> CartScreen(state)
-                        Tab.PROFILE -> ProfileScreen(state)
+            AnimatedContent(
+                targetState = selected?.id,
+                transitionSpec = {
+                    (fadeIn(animationSpec = tween(260)) +
+                        scaleIn(initialScale = 0.94f, animationSpec = tween(260)) +
+                        slideInVertically(animationSpec = tween(260)) { it / 10 }) togetherWith
+                        (fadeOut(animationSpec = tween(180)) +
+                            scaleOut(targetScale = 0.97f, animationSpec = tween(180)))
+                },
+                label = "detail-transition",
+            ) { targetId ->
+                val product = targetId?.let { MockData.productById(it) }
+                if (product != null) {
+                    ProductDetailScreen(state = state, product = product)
+                } else {
+                    AnimatedContent(
+                        targetState = state.tab,
+                        transitionSpec = {
+                            fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(220))
+                        },
+                        label = "tab-transition",
+                    ) { currentTab ->
+                        when (currentTab) {
+                            Tab.HOME -> HomeScreen(state)
+                            Tab.SHOP -> ShopScreen(state)
+                            Tab.CART -> CartScreen(state)
+                            Tab.PROFILE -> ProfileScreen(state)
+                        }
                     }
                 }
             }
