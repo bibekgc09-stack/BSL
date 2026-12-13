@@ -47,12 +47,16 @@ import com.bibekgc09stack.socialshop.ui.theme.TextGrey
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Image ke peeche halka background — load hote waqt blank flicker nahi aata. */
+/**
+ * Image ke peeche halka background — load hote waqt blank flicker nahi aata.
+ * requestSize param call-sites ke liye rakha hai (Coil khud layout size se decode karta hai).
+ */
 @Composable
 fun SmoothImage(
     url: String,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
+    requestSize: Int = 600,
 ) {
     AsyncImage(
         model = url,
@@ -73,6 +77,7 @@ fun AvatarCircle(
         modifier = modifier
             .size(sizeDp.dp)
             .clip(CircleShape),
+        requestSize = 200,
     )
 }
 
@@ -96,6 +101,7 @@ fun GradientAvatar(
                 .fillMaxSize()
                 .clip(CircleShape)
                 .background(Color.White),
+            requestSize = 200,
         )
     }
 }
