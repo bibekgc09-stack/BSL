@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, TouchableOpacity, Text, StyleSheet, Animated, RippleEffect } from 'react-native';
+import { TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { useAuthStore } from '../store/authStore';
 
 interface FollowButtonProps {
@@ -14,19 +14,19 @@ export const FollowButton: React.FC<FollowButtonProps> = ({ userId, label }) => 
   return (
     <TouchableOpacity
       onPress={() => toggleFollow(userId)}
+      activeOpacity={0.85}
+      android_ripple={{
+        color: isFollowing ? 'rgba(33,150,243,0.25)' : 'rgba(255,255,255,0.35)',
+        borderless: false,
+      }}
       style={[
         styles.container,
         isFollowing ? styles.following : styles.follow,
-        { elevation: isFollowing ? 0 : 2 },
       ]}
-      // Android ripple effect
-      android Ripple={isFollowing ? 'default' : 'primary'}
     >
-      <Animated.View style={styles.inner}>
-        <Text style={[styles.text, isFollowing ? styles.textFollowing : styles.textFollow]}>
-          {label || (isFollowing ? 'Following' : 'Follow')}
-        </Text>
-      </Animated.View>
+      <Text style={[styles.text, isFollowing ? styles.textFollowing : styles.textFollow]}>
+        {label || (isFollowing ? 'Following' : 'Follow')}
+      </Text>
     </TouchableOpacity>
   );
 };
@@ -38,17 +38,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     justifyContent: 'center',
     alignItems: 'center',
-    // Android native elevation
     elevation: 2,
-    // Shadow color for iOS
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.2,
     shadowRadius: 2,
-    backgroundColor: 'transparent',
   },
   follow: {
-    backgroundColor: '#2196F3', // Android blue
+    backgroundColor: '#2196F3',
     borderWidth: 1,
     borderColor: '#1976D2',
   },
@@ -56,19 +53,16 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderWidth: 1,
     borderColor: '#cfd8dc',
+    elevation: 0,
   },
   text: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#fff',
   },
   textFollow: {
     color: '#fff',
   },
   textFollowing: {
     color: '#212121',
-  },
-  inner: {
-    width: '100%',
   },
 });
