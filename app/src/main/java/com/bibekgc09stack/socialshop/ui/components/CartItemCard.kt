@@ -1,8 +1,8 @@
 package com.bibekgc09stack.socialshop.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,9 +33,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.bibekgc09stack.socialshop.data.CartLine
+import com.bibekgc09stack.socialshop.data.MockData
 import com.bibekgc09stack.socialshop.data.Product
 import com.bibekgc09stack.socialshop.ui.AppState
+import com.bibekgc09stack.socialshop.ui.theme.InkText
 import com.bibekgc09stack.socialshop.ui.theme.PrimaryBlue
+import com.bibekgc09stack.socialshop.ui.theme.TextGrey
 
 @Composable
 fun CartItemCard(
@@ -44,14 +47,16 @@ fun CartItemCard(
     state: AppState,
     modifier: Modifier = Modifier,
 ) {
+    val shop = MockData.userById(product.shopId)
+
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        shape = RoundedCornerShape(20.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AsyncImage(
@@ -59,9 +64,9 @@ fun CartItemCard(
                 contentDescription = product.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFF5F5F5)),
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFFEDEFF7)),
             )
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -71,56 +76,67 @@ fun CartItemCard(
                     text = product.title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF212121),
-                    maxLines = 2,
+                    color = InkText,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (shop != null) {
+                    Text(
+                        text = shop.name,
+                        fontSize = 11.sp,
+                        color = TextGrey,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Text(
                     text = "₹${product.price}",
                     color = PrimaryBlue,
                     fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.bodyMedium,
+                    fontSize = 13.sp,
                 )
 
                 Spacer(modifier = Modifier.padding(vertical = 4.dp))
 
                 Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50.dp))
+                        .border(1.dp, Color(0xFFE5E7EB), RoundedCornerShape(50.dp))
+                        .background(Color(0xFFF7F7FB)),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Start,
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(34.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFE3F2FD))
                             .clickable { state.changeQty(line.productId, line.qty - 1) },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = "−",
                             color = PrimaryBlue,
-                            fontSize = 20.sp,
+                            fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
                         )
                     }
                     Text(
                         text = line.qty.toString(),
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF212121),
-                        modifier = Modifier.padding(horizontal = 14.dp),
+                        color = InkText,
+                        modifier = Modifier.padding(horizontal = 10.dp),
                     )
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(34.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFE3F2FD))
                             .clickable { state.changeQty(line.productId, line.qty + 1) },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = "+",
                             color = PrimaryBlue,
-                            fontSize = 20.sp,
+                            fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
                         )
                     }
@@ -131,13 +147,15 @@ fun CartItemCard(
                 Text(
                     text = "₹${product.price * line.qty}",
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF212121),
+                    color = InkText,
+                    fontSize = 15.sp,
                 )
                 IconButton(onClick = { state.removeFromCart(line.productId) }) {
                     Icon(
                         imageVector = Icons.Filled.Delete,
                         contentDescription = "Remove",
-                        tint = Color(0xFFF44336),
+                        tint = Color(0xFFDC2626),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }

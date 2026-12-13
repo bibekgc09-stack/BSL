@@ -12,22 +12,25 @@ enum class Tab {
     HOME, SHOP, CART, PROFILE
 }
 
-/**
- * Poori app ka state — Compose remember se ek hi instance chalta hai.
- * Follow/Unfollow aur Cart ka saara logic yahi hai.
- */
 class AppState {
 
     var currentUser: User by mutableStateOf(MockData.currentUser)
 
-    /** Jin users/shops ko follow kiya hai — sab ek hi set me (id se). */
     var followedIds: Set<String> by mutableStateOf(setOf("shop_1"))
+
+    var likedIds: Set<String> by mutableStateOf(emptySet())
 
     var cart: List<CartLine> by mutableStateOf(emptyList())
 
     var selectedProduct: Product? by mutableStateOf(null)
 
     var tab: Tab by mutableStateOf(Tab.HOME)
+
+    var searchQuery: String by mutableStateOf("")
+
+    var selectedCategory: String by mutableStateOf("All")
+
+    var shopFilterId: String? by mutableStateOf(null)
 
     // ---------- Follow ----------
 
@@ -50,15 +53,48 @@ class AppState {
     fun followedShopsCount(): Int =
         followedIds.count { MockData.isShop(it) }
 
+    // ---------- Like / Wishlist ----------
+
+    fun isLiked(id: String): Boolean = likedIds.contains(id)
+
+    fun toggleLike(id: String) {
+        likedIds = if (likedIds.contains(id)) {
+            likedIds - id
+        } else {
+            likedIds + id
+        }
+    }
+
+    // ---------- Filters ----------
+
+    fun clearFilters() {
+        searchQuery = ""
+        selectedCategory = "All"
+        shopFilterId = null
+    }
+
+    fun filteredProducts(): List<Product> {
+        val q = searchQuery.trim().lowercase()
+        return MockData.products.filter { p ->
+            val categoryOk = selectedCategory == "All" || p.category == selectedCategory
+            val shopOk = shopFilterId == null || p.shopId == shopFilterId
+            val queryOk = q.isEmpty() ||
+                p.title.contains(q, ignoreCase = true) ||
+                p.category.contains(q, ignoreCase = true) ||
+                p.description.contains(q, ignoreCase = true)
+            categoryOk && shopOk && queryOk
+        }
+    }
+
     // ---------- Cart ----------
 
-    fun addToCart(product: Product) {
+    fun addToCart(product: Product, qty: Int = 1) {
         val existing = cart.find { it.productId == product.id }
         cart = if (existing == null) {
-            cart + CartLine(product.id, 1)
+            cart + CartLine(product.id, qty)
         } else {
             cart.map { line ->
-                if (line.productId == product.id) line.copy(qty = line.qty + 1) else line
+                if (line.productId == product.id) line.copy(qty = line.qty + qty) else line
             }
         }
     }
