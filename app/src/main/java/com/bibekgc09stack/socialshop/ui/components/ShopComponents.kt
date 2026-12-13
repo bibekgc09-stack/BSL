@@ -47,7 +47,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.bibekgc09stack.socialshop.data.MockData
 import com.bibekgc09stack.socialshop.ui.AppState
@@ -58,7 +57,11 @@ import com.bibekgc09stack.socialshop.ui.theme.TextGrey
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Smooth image: load hone pe soft fade-in, optimized size pe decode, flicker nahi. */
+/**
+ * Smooth image: optimized size pe decode hoti hai (scroll smooth rahega),
+ * load hone se pehle peeche wala background dikhta hai — flicker nahi karti.
+ * Manual fade-in ke liye onSuccess state use hota hai.
+ */
 @Composable
 fun SmoothImage(
     url: String,
@@ -73,40 +76,15 @@ fun SmoothImage(
         animationSpec = tween(350),
         label = "smoothImage",
     )
-    SubcomposeAsyncImage(
+    AsyncImage(
         model = ImageRequest.Builder(context)
             .data(url)
             .size(requestSize, requestSize)
             .build(),
         contentDescription = null,
         contentScale = contentScale,
-        modifier = modifier,
-        loading = {
-            Box(modifier = Modifier.fillMaxSize().background(Color(0xFFEDEFF7)))
-        },
-        error = {
-            Box(
-                modifier = Modifier.fillMaxSize().background(Color(0xFFEDEFF7)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(text = "🖼️", fontSize = 22.sp)
-            }
-        },
-        success = { success ->
-            LaunchedEffect(Unit) { loaded = true }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer(alpha = alpha),
-            ) {
-                AsyncImage(
-                    painter = success.painter,
-                    contentDescription = null,
-                    contentScale = contentScale,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        },
+        modifier = modifier.graphicsLayer(alpha = alpha),
+        onSuccess = { loaded = true },
     )
 }
 
