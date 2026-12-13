@@ -1,7 +1,10 @@
 package com.bibekgc09stack.socialshop.ui.screens
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,6 +50,7 @@ import com.bibekgc09stack.socialshop.ui.AppState
 import com.bibekgc09stack.socialshop.ui.Tab
 import com.bibekgc09stack.socialshop.ui.components.AppHeader
 import com.bibekgc09stack.socialshop.ui.components.CartItemCard
+import com.bibekgc09stack.socialshop.ui.components.EntranceBox
 import com.bibekgc09stack.socialshop.ui.theme.InkText
 import com.bibekgc09stack.socialshop.ui.theme.LightGreyBg
 import com.bibekgc09stack.socialshop.ui.theme.PrimaryBlue
@@ -56,6 +60,7 @@ import com.bibekgc09stack.socialshop.ui.theme.TextGrey
 private const val FREE_DELIVERY_THRESHOLD = 499
 private const val DELIVERY_CHARGE = 49
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CartScreen(state: AppState) {
     var showOrderPlaced by remember { mutableStateOf(false) }
@@ -114,9 +119,6 @@ fun CartScreen(state: AppState) {
                     shape = RoundedCornerShape(50.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                     elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50.dp))
-                        .clickable { state.tab = Tab.SHOP },
                 ) {
                     Text(
                         text = "Browse Products",
@@ -133,10 +135,12 @@ fun CartScreen(state: AppState) {
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(state.cart) { line ->
+                itemsIndexed(state.cart) { index, line ->
                     val product = MockData.productById(line.productId)
                     if (product != null) {
-                        CartItemCard(line = line, product = product, state = state)
+                        EntranceBox(index = index, modifier = Modifier.animateItem()) {
+                            CartItemCard(line = line, product = product, state = state)
+                        }
                     }
                 }
             }
@@ -232,6 +236,9 @@ fun CartScreen(state: AppState) {
                             fontSize = 23.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = PrimaryBlue,
+                            modifier = Modifier.animateContentSize(
+                                spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)
+                            ),
                         )
                     }
 

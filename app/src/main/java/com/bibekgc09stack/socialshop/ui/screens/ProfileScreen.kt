@@ -1,5 +1,6 @@
 package com.bibekgc09stack.socialshop.ui.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -51,7 +52,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.bibekgc09stack.socialshop.data.MockData
 import com.bibekgc09stack.socialshop.ui.AppState
+import com.bibekgc09stack.socialshop.ui.components.EntranceBox
 import com.bibekgc09stack.socialshop.ui.components.FollowButton
 import com.bibekgc09stack.socialshop.ui.theme.GradientPrimary
 import com.bibekgc09stack.socialshop.ui.theme.InkText
@@ -59,6 +62,7 @@ import com.bibekgc09stack.socialshop.ui.theme.LightGreyBg
 import com.bibekgc09stack.socialshop.ui.theme.PrimaryBlue
 import com.bibekgc09stack.socialshop.ui.theme.TextGrey
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ProfileScreen(state: AppState) {
     val user = state.currentUser
@@ -231,42 +235,44 @@ fun ProfileScreen(state: AppState) {
                 }
             }
 
-            items(state.followedShops()) { shop ->
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+            itemsIndexed(state.followedShops()) { index, shop ->
+                EntranceBox(index = index, modifier = Modifier.animateItem()) {
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
                     ) {
-                        AsyncImage(
-                            model = shop_n_1(shop.avatar),
-                            contentDescription = shop.name,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(50.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFEDEFF7)),
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = shop.name,
-                                fontWeight = FontWeight.SemiBold,
-                                color = InkText,
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AsyncImage(
+                                model = shop.avatar,
+                                contentDescription = shop.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(50.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFEDEFF7)),
                             )
-                            Text(
-                                text = "@${shop.username} • ${com.bibekgc09stack.socialshop.data.MockData.formatCount(shop.followers)} followers",
-                                color = TextGrey,
-                                fontSize = 12.sp,
-                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = shop.name,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = InkText,
+                                )
+                                Text(
+                                    text = "@${shop.username} • ${MockData.formatCount(shop.followers)} followers",
+                                    color = TextGrey,
+                                    fontSize = 12.sp,
+                                )
+                            }
+                            FollowButton(userId = shop.id, state = state)
                         }
-                        FollowButton(userId = shop.id, state = state)
                     }
                 }
             }
@@ -304,10 +310,8 @@ fun ProfileScreen(state: AppState) {
                 TextButton(onClick = { selectedMenu = null }) { Text("OK") }
             },
         )
-    }
+        }
 }
-
-private fun shop_n_1(url: String): String = url
 
 @Composable
 private fun StatItem(value: String, label: String, modifier: Modifier = Modifier) {

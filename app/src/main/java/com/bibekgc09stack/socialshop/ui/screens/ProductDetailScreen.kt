@@ -1,8 +1,10 @@
 package com.bibekgc09stack.socialshop.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +35,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,7 +44,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -53,6 +59,7 @@ import com.bibekgc09stack.socialshop.ui.AppState
 import com.bibekgc09stack.socialshop.ui.Tab
 import com.bibekgc09stack.socialshop.ui.components.AvatarCircle
 import com.bibekgc09stack.socialshop.ui.components.FollowButton
+import com.bibekgc09stack.socialshop.ui.components.bouncyClick
 import com.bibekgc09stack.socialshop.ui.theme.AccentOrange
 import com.bibekgc09stack.socialshop.ui.theme.DiscountRed
 import com.bibekgc09stack.socialshop.ui.theme.InkText
@@ -67,10 +74,29 @@ import com.bibekgc09stack.socialshop.ui.theme.TextGrey
 fun ProductDetailScreen(state: AppState, product: Product) {
     val shop = MockData.userById(product.shopId)
     val liked = state.isLiked(product.id)
+    val haptic = LocalHapticFeedback.current
     var qty by remember(product.id) { mutableStateOf(1) }
     val offPercent = if (product.mrp > product.price) {
         ((product.mrp - product.price) * 100) / product.mrp
     } else 0
+
+    // Photo slow zoom-in entrance
+    val imageScale = remember { Animatable(1.12f) }
+    LaunchedEffect(Unit) {
+        imageScale.animateTo(
+            1f,
+            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        )
+    }
+
+    // Heart pop
+    val heartPop = remember { Animatable(1f) }
+    LaunchedEffect(liked) {
+        if (liked) {
+            heartPop.animateTo(1.45f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMedium))
+            heartPop.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium))
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -92,7 +118,8 @@ fun ProductDetailScreen(state: AppState, product: Product) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(320.dp)
-                            .background(Color.White),
+                            .background(Color.White)
+                            .graphicsLayer(scaleX = imageScale.value, scaleY = imageScale.value),
                     )
 
                     Surface(
@@ -102,9 +129,8 @@ fun ProductDetailScreen(state: AppState, product: Product) {
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .padding(start = 16.dp, top = 30.dp)
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .clickable { state.selectedProduct = null },
+                            .bouncyClick { state.selectedProduct = null }
+                            .size(42.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -123,16 +149,20 @@ fun ProductDetailScreen(state: AppState, product: Product) {
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(end = 16.dp, top = 30.dp)
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .clickable { state.toggleLike(product.id) },
+                            .bouncyClick {
+                                state.toggleLike(product.id)
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                            .size(42.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                                 contentDescription = "Like",
                                 tint = if (liked) PinkAccent else TextGrey,
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .graphicsLayer(scaleX = heartPop.value, scaleY = heartPop.value),
                             )
                         }
                     }
@@ -272,9 +302,9 @@ fun ProductDetailScreen(state: AppState, product: Product) {
                             ) {
                                 Box(
                                     modifier = Modifier
+                                        .bouncyClick { if (qty > 1) qty -= 1 }
                                         .size(38.dp)
-                                        .clip(CircleShape)
-                                        .clickable { if (qty > 1) qty -= 1 },
+                                        .clip(CircleShape),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(text = "−", color = PrimaryBlue, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -288,9 +318,9 @@ fun ProductDetailScreen(state: AppState, product: Product) {
                                 )
                                 Box(
                                     modifier = Modifier
+                                        .bouncyClick { qty += 1 }
                                         .size(38.dp)
-                                        .clip(CircleShape)
-                                        .clickable { qty += 1 },
+                                        .clip(CircleShape),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(text = "+", color = PrimaryBlue, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -363,7 +393,6 @@ fun ProductDetailScreen(state: AppState, product: Product) {
             }
         }
 
-        // ---- Sticky bottom bar ----
         Surface(
             color = Color.White,
             shadowElevation = 10.dp,
@@ -412,7 +441,10 @@ fun ProductDetailScreen(state: AppState, product: Product) {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     OutlinedButton(
-                        onClick = { state.addToCart(product, qty) },
+                        onClick = {
+                            state.addToCart(product, qty)
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        },
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .weight(1f)
@@ -423,6 +455,7 @@ fun ProductDetailScreen(state: AppState, product: Product) {
                     Button(
                         onClick = {
                             state.addToCart(product, qty)
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             state.selectedProduct = null
                             state.tab = Tab.CART
                         },
