@@ -2,7 +2,6 @@ package com.bibekgc09stack.socialshop.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -107,9 +106,9 @@ fun CartItemCard(
                 ) {
                     Box(
                         modifier = Modifier
+                            .bouncyClick { state.changeQty(line.productId, line.qty - 1) }
                             .size(34.dp)
-                            .clip(CircleShape)
-                            .clickable { state.changeQty(line.productId, line.qty - 1) },
+                            .clip(CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -128,9 +127,9 @@ fun CartItemCard(
                     )
                     Box(
                         modifier = Modifier
+                            .bouncyClick { state.changeQty(line.productId, line.qty + 1) }
                             .size(34.dp)
-                            .clip(CircleShape)
-                            .clickable { state.changeQty(line.productId, line.qty + 1) },
+                            .clip(CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -146,7 +145,7 @@ fun CartItemCard(
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = "₹${product.price * line.qty}",
-                    fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.ExtraBold,
                     color = InkText,
                     fontSize = 15.sp,
                 )

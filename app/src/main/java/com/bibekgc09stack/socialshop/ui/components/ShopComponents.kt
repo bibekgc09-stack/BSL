@@ -1,16 +1,14 @@
 package com.bibekgc09stack.socialshop.ui.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -101,8 +100,8 @@ fun CategoryChipsRow(state: AppState, modifier: Modifier = Modifier) {
                 color = if (selected) PrimaryBlue else Color.White,
                 shape = RoundedCornerShape(50.dp),
                 shadowElevation = if (selected) 3.dp else 1.dp,
-                border = if (selected) null else androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E7EB)),
-                modifier = Modifier.clip(RoundedCornerShape(50.dp)).clickable { state.selectedCategory = category },
+                border = if (selected) null else BorderStroke(1.dp, Color(0xFFE5E7EB)),
+                modifier = Modifier.bouncyClick { state.selectedCategory = category },
             ) {
                 Text(
                     text = category,
@@ -116,6 +115,7 @@ fun CategoryChipsRow(state: AppState, modifier: Modifier = Modifier) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ProductsGrid(state: AppState, modifier: Modifier = Modifier) {
     val products = state.filteredProducts()
@@ -161,7 +161,7 @@ fun ProductsGrid(state: AppState, modifier: Modifier = Modifier) {
                 color = PrimaryBlue,
                 shape = RoundedCornerShape(50.dp),
                 shadowElevation = 3.dp,
-                modifier = Modifier.clip(RoundedCornerShape(50.dp)).clickable { state.clearFilters() },
+                modifier = Modifier.bouncyClick { state.clearFilters() },
             ) {
                 Text(
                     text = "Clear filters",
@@ -182,12 +182,14 @@ fun ProductsGrid(state: AppState, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        items(products) { product ->
-            ProductCard(
-                product = product,
-                state = state,
-                onClick = { state.selectedProduct = product },
-            )
+        itemsIndexed(products) { index, product ->
+            EntranceBox(index = index, modifier = Modifier.animateItem()) {
+                ProductCard(
+                    product = product,
+                    state = state,
+                    onClick = { state.selectedProduct = product },
+                )
+            }
         }
     }
 }

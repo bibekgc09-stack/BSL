@@ -1,7 +1,10 @@
 package com.bibekgc09stack.socialshop.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Star
@@ -23,11 +27,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,6 +56,7 @@ import com.bibekgc09stack.socialshop.ui.theme.PrimaryBlue
 import com.bibekgc09stack.socialshop.ui.theme.StarAmber
 import com.bibekgc09stack.socialshop.ui.theme.SuccessGreen
 import com.bibekgc09stack.socialshop.ui.theme.TextGrey
+import kotlinx.coroutines.delay
 
 @Composable
 fun ProductCard(
@@ -54,14 +67,39 @@ fun ProductCard(
 ) {
     val shop = MockData.userById(product.shopId)
     val liked = state.isLiked(product.id)
+    val haptic = LocalHapticFeedback.current
     val offPercent = if (product.mrp > product.price) {
         ((product.mrp - product.price) * 100) / product.mrp
     } else 0
 
+    // Heart pop animation
+    val heartPop = remember { Animatable(1f) }
+    LaunchedEffect(liked) {
+        if (liked) {
+            heartPop.animateTo(1.45f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMedium))
+            heartPop.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium))
+        }
+    }
+
+    // Add-to-cart check morph
+    var added by remember(product.id) { mutableStateOf(false) }
+    val addBgColor by animateColorAsState(
+        targetValue = if (added) SuccessGreen else PrimaryBlue,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "addButtonColor",
+    )
+    LaunchedEffect(added) {
+        if (added) {
+            delay(950)
+            added = false
+        }
+    }
+
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clickable { onClick() },
+            .bouncyClick { onClick() }
+            .clip(RoundedCornerShape(20.dp)),
         shape = RoundedCornerShape(20.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -101,17 +139,22 @@ fun ProductCard(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(8.dp)
+                        .bouncyClick {
+                            state.toggleLike(product.id)
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
                         .size(32.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.94f))
-                        .clickable { state.toggleLike(product.id) },
+                        .background(Color.White.copy(alpha = 0.94f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                         contentDescription = "Like",
                         tint = if (liked) PinkAccent else TextGrey,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier
+                            .size(18.dp)
+                            .graphicsLayer(scaleX = heartPop.value, scaleY = heartPop.value),
                     )
                 }
 
@@ -214,14 +257,18 @@ fun ProductCard(
                     }
                     Box(
                         modifier = Modifier
+                            .bouncyClick {
+                                state.addToCart(product)
+                                added = true
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(PrimaryBlue)
-                            .clickable { state.addToCart(product) },
+                            .background(addBgColor),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Add,
+                            imageVector = if (added) Icons.Filled.Check else Icons.Filled.Add,
                             contentDescription = "Add to cart",
                             tint = Color.White,
                             modifier = Modifier.size(20.dp),
