@@ -1,0 +1,193 @@
+package com.bibekgc09stack.socialshop.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.bibekgc09stack.socialshop.data.MockData
+import com.bibekgc09stack.socialshop.ui.AppState
+import com.bibekgc09stack.socialshop.ui.theme.GradientPrimary
+import com.bibekgc09stack.socialshop.ui.theme.InkText
+import com.bibekgc09stack.socialshop.ui.theme.PrimaryBlue
+import com.bibekgc09stack.socialshop.ui.theme.TextGrey
+
+@Composable
+fun AvatarCircle(
+    url: String,
+    sizeDp: Int,
+    modifier: Modifier = Modifier,
+) {
+    AsyncImage(
+        model = url,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+            .size(sizeDp.dp)
+            .clip(CircleShape)
+            .background(Color(0xFFEDEFF7)),
+    )
+}
+
+@Composable
+fun GradientAvatar(
+    url: String,
+    sizeDp: Int,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(sizeDp.dp)
+            .clip(CircleShape)
+            .background(GradientPrimary)
+            .padding(3.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        AsyncImage(
+            model = url,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .background(Color.White),
+        )
+    }
+}
+
+@Composable
+fun CategoryChipsRow(state: AppState, modifier: Modifier = Modifier) {
+    val categories = listOf("All") + MockData.products.map { it.category }.distinct()
+    LazyRow(
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(categories) { category ->
+            val selected = state.selectedCategory == category
+            Surface(
+                color = if (selected) PrimaryBlue else Color.White,
+                shape = RoundedCornerShape(50.dp),
+                shadowElevation = if (selected) 3.dp else 1.dp,
+                border = if (selected) null else androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E7EB)),
+                modifier = Modifier.clip(RoundedCornerShape(50.dp)).clickable { state.selectedCategory = category },
+            ) {
+                Text(
+                    text = category,
+                    color = if (selected) Color.White else InkText,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ProductsGrid(state: AppState, modifier: Modifier = Modifier) {
+    val products = state.filteredProducts()
+
+    if (products.isEmpty()) {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(88.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFE0E7FF)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = null,
+                    tint = PrimaryBlue,
+                    modifier = Modifier.size(40.dp),
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = "No products found",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = InkText,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Search ya category change karke dekho",
+                fontSize = 14.sp,
+                color = TextGrey,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Surface(
+                color = PrimaryBlue,
+                shape = RoundedCornerShape(50.dp),
+                shadowElevation = 3.dp,
+                modifier = Modifier.clip(RoundedCornerShape(50.dp)).clickable { state.clearFilters() },
+            ) {
+                Text(
+                    text = "Clear filters",
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp),
+                )
+            }
+        }
+        return
+    }
+
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        items(products) { product ->
+            ProductCard(
+                product = product,
+                state = state,
+                onClick = { state.selectedProduct = product },
+            )
+        }
+    }
+}
