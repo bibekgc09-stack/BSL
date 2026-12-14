@@ -31,14 +31,13 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -52,16 +51,35 @@ import com.bibekgc09stack.socialshop.ui.screens.HomeScreen
 import com.bibekgc09stack.socialshop.ui.screens.ProductDetailScreen
 import com.bibekgc09stack.socialshop.ui.screens.ProfileScreen
 import com.bibekgc09stack.socialshop.ui.screens.ShopScreen
+import com.bibekgc09stack.socialshop.ui.screens.SplashScreen
 import com.bibekgc09stack.socialshop.ui.theme.PrimaryBlue
 import com.bibekgc09stack.socialshop.ui.theme.SocialShopTheme
 import com.bibekgc09stack.socialshop.ui.theme.TextGrey
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             SocialShopTheme {
-                SocialShopApp()
+                var showSplash by remember { mutableStateOf(true) }
+                LaunchedEffect(Unit) {
+                    delay(1900)
+                    showSplash = false
+                }
+                AnimatedContent(
+                    targetState = showSplash,
+                    transitionSpec = {
+                        fadeIn(animationSpec = tween(400)) togetherWith fadeOut(animationSpec = tween(350))
+                    },
+                    label = "splash-transition",
+                ) { splash ->
+                    if (splash) {
+                        SplashScreen()
+                    } else {
+                        SocialShopApp()
+                    }
+                }
             }
         }
     }
@@ -76,7 +94,6 @@ private data class TabItem(
 @Composable
 fun SocialShopApp() {
     val state = remember { AppState() }
-    val snackbarHostState = remember { SnackbarHostState() }
 
     val tabs = listOf(
         TabItem(Tab.HOME, "Home", Icons.Filled.Home),
@@ -91,23 +108,7 @@ fun SocialShopApp() {
         state.selectedProduct = null
     }
 
-    LaunchedEffect(state.toastId) {
-        val message = state.toastMessage
-        if (message != null && state.toastId > 0) {
-            val result = snackbarHostState.showSnackbar(
-                message = message,
-                actionLabel = state.toastActionLabel,
-                duration = SnackbarDuration.Short,
-            )
-            if (result == SnackbarResult.ActionPerformed) {
-                state.tab = Tab.CART
-            }
-            state.clearToast()
-        }
-    }
-
     Scaffold(
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
             AnimatedVisibility(
                 visible = selected == null,
@@ -192,7 +193,7 @@ fun SocialShopApp() {
                     ) { currentTab ->
                         when (currentTab) {
                             Tab.HOME -> HomeScreen(state)
-                           Tab.SHOP -> ShopScreen(state)
+                            Tab.SHOP -> ShopScreen(state)
                             Tab.CART -> CartScreen(state)
                             Tab.PROFILE -> ProfileScreen(state)
                         }
