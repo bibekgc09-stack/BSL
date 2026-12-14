@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import java.util.UUID
 
 data class CallingUiState(
     val contacts: List<Contact> = CallMockData.contacts,
@@ -30,6 +31,7 @@ data class CallingUiState(
     val callLogs: List<CallLog> = CallMockData.initialCallLogs,
     val activeCall: ActiveCall? = null,
     val incomingCall: Contact? = null,
+    val incomingRoomId: String = "",
     val settings: CallSettings = CallSettings(),
     val toastMessage: String? = null,
     val toastId: Int = 0,
@@ -195,19 +197,17 @@ class CallingViewModel : ViewModel() {
     // ---------- Calls ----------
 
     fun startCall(contact: Contact, isVideo: Boolean) {
-        _uiState.update { it.copy(activeCall = ActiveCall(contactId = contact.id, isVideo = isVideo)) }
-        broadcastSignalTo(
-            contact.id,
-            CallSignal(
-                type = "offer",
-                senderId = SupabaseRepository.ME_ID,
-                senderName = SupabaseRepository.ME_NAME,
-                senderAvatar = "https://ui-avatars.com/api/?name=Alex+Johnson&background=128C7E&color=fff",
-                isVideo = isVideo,
-            ),
-        )
+        val roomId = UUID.randomUUID().toString()
+        _uiState.update { it.copy(activeCall = ActiveCall(contactId = contact.id, isVideo = isVideo, roomId = roomId, isCaller = true)) }
+        broadcastSignalTo(contact.id, CallSignal(
+            type = "offer",
+            senderId = SupabaseRepository.ME_ID,
+            senderName = SupabaseRepository.ME_NAME,
+            senderAvatar = "https://ui-avatars.com/api/?name=Alex+Johnson&background=128C7E&color=fff",
+            isVideo = isVideo,
+            roomId = roomId,
+        ))
     }
-
     fun toggleMute() = updateActiveCall { it.copy(isMuted = !it.isMuted) }
 
     fun toggleCamera() = updateActiveCall { it.copy(isCameraOff = !it.isCameraOff) }
@@ -269,7 +269,7 @@ class CallingViewModel : ViewModel() {
         val contact = _uiState.value.contacts.firstOrNull { it.id == "c2" }
             ?: _uiState.value.contacts.firstOrNull()
             ?: return
-        _uiState.update { it.copy(incomingCall = contact) }
+        _uiState.update { it.copy(incomingCall = contact, incomingRoomId = signal.roomId) }
     }
 
     fun acceptIncoming() {
@@ -277,7 +277,8 @@ class CallingViewModel : ViewModel() {
         _uiState.update {
             it.copy(
                 incomingCall = null,
-                activeCall = ActiveCall(contactId = contact.id, isVideo = true),
+                incomingRoomId = "",
+                activeCall = ActiveCall(contactId = contact.id, isVideo = true, roomId = _uiState.value.incomingRoomId, isCaller = false),
             )
         }
         broadcastSignalTo(
@@ -296,7 +297,7 @@ class CallingViewModel : ViewModel() {
             dateLabel = "Just now",
             durationLabel = "Missed",
         )
-        _uiState.update { it.copy(incomingCall = null, callLogs = listOf(log) + it.callLogs) }
+        _uiState.update { it.copy(incomingCall = null, incomingRoomId = "", callLogs = listOf(log) + it.callLogs) }
         broadcastSignalTo(
             contact.id,
             CallSignal(type = "decline", senderId = SupabaseRepository.ME_ID, senderName = SupabaseRepository.ME_NAME, isVideo = true),
