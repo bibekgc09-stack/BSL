@@ -28,6 +28,7 @@ import org.webrtc.SurfaceViewRenderer
 class WebRtcCallEngine(
     context: Context,
     private val signaling: CloudflareSignalingClient,
+    private val enableVideo: Boolean,
     private val onState: (String) -> Unit = {},
 ) {
     private val appContext = context.applicationContext
@@ -157,6 +158,7 @@ class WebRtcCallEngine(
         localAudio = audioTrack
         peer?.addTrack(audioTrack, listOf("bsl-stream"))
 
+        if (enableVideo) {
         val enumerator = Camera2Enumerator(appContext)
         val cameraName = enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
             ?: enumerator.deviceNames.firstOrNull()
@@ -171,6 +173,7 @@ class WebRtcCallEngine(
             val videoTrack = factory.createVideoTrack("bsl-video", source)
             localVideo = videoTrack
             peer?.addTrack(videoTrack, listOf("bsl-stream"))
+        }
         }
     }
 
