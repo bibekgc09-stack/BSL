@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Badge
@@ -56,6 +57,7 @@ import com.bibekgc09stack.socialshop.ui.screens.ProductDetailScreen
 import com.bibekgc09stack.socialshop.ui.screens.ProfileScreen
 import com.bibekgc09stack.socialshop.ui.screens.ShopScreen
 import com.bibekgc09stack.socialshop.ui.screens.SplashScreen
+import com.bibekgc09stack.socialshop.ui.screens.VideosScreen
 import com.bibekgc09stack.socialshop.ui.screens.WishlistScreen
 import com.bibekgc09stack.socialshop.ui.theme.PrimaryBlue
 import com.bibekgc09stack.socialshop.ui.theme.SocialShopTheme
@@ -103,6 +105,7 @@ fun SocialShopApp() {
     val tabs = listOf(
         TabItem(Tab.HOME, "Home", Icons.Filled.Home),
         TabItem(Tab.SHOP, "Explore", Icons.Filled.Search),
+        TabItem(Tab.VIDEOS, "Video", Icons.Filled.PlayArrow),
         TabItem(Tab.CART, "Cart", Icons.Filled.ShoppingCart),
         TabItem(Tab.PROFILE, "Profile", Icons.Filled.Person),
     )
@@ -238,6 +241,7 @@ private fun TabsContent(state: AppState) {
         when (currentTab) {
             Tab.HOME -> HomeScreen(state)
             Tab.SHOP -> ShopScreen(state)
+            Tab.VIDEOS -> VideosScreen(state)
             Tab.CART -> CartScreen(state)
             Tab.PROFILE -> ProfileScreen(state)
         }
