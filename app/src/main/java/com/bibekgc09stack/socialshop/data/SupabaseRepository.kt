@@ -57,6 +57,7 @@ data class CallSignal(
     val senderName: String = "",
     val senderAvatar: String = "",
     val isVideo: Boolean = true,
+    val roomId: String = "",
 )
 
 /**
