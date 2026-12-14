@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -71,6 +72,7 @@ import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.bibekgc09stack.socialshop.data.Contact
 import com.bibekgc09stack.socialshop.data.RealtimeCallSession
+import org.webrtc.SurfaceViewRenderer
 import com.bibekgc09stack.socialshop.ui.CallingViewModel
 import com.bibekgc09stack.socialshop.ui.components.AvatarCircle
 import com.bibekgc09stack.socialshop.ui.components.bouncyClick
@@ -129,6 +131,8 @@ fun CallScreen(viewModel: CallingViewModel) {
 
     var connectionStatus by remember(call.roomId) { mutableStateOf("Preparing call") }
     var realtimeSession by remember(call.roomId) { mutableStateOf<RealtimeCallSession?>(null) }
+    var remoteRenderer by remember(call.roomId) { mutableStateOf<SurfaceViewRenderer?>(null) }
+    var localRenderer by remember(call.roomId) { mutableStateOf<SurfaceViewRenderer?>(null) }
     LaunchedEffect(call.roomId, permissionsGranted) {
         if (permissionsGranted && call.roomId.isNotBlank() && realtimeSession == null) {
             runCatching {
@@ -147,6 +151,10 @@ fun CallScreen(viewModel: CallingViewModel) {
     }
     DisposableEffect(realtimeSession) {
         onDispose { realtimeSession?.close() }
+    }
+    LaunchedEffect(realtimeSession, remoteRenderer, localRenderer) {
+        remoteRenderer?.let { realtimeSession?.attachRemoteRenderer(it) }
+        localRenderer?.let { realtimeSession?.attachLocalRenderer(it) }
     }
     LaunchedEffect(realtimeSession, call.isMuted, call.isCameraOff) {
         realtimeSession?.setMicrophoneEnabled(!call.isMuted)
@@ -213,13 +221,9 @@ fun CallScreen(viewModel: CallingViewModel) {
                 }
             }
             call.isVideo && !call.isCameraOff -> {
-                AsyncImage(
-                    model = "https://picsum.photos/seed/${contact.id}call/800/1000",
-                    contentDescription = contact.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer(scaleX = videoScale.value, scaleY = videoScale.value),
+                AndroidView(
+                    factory = { viewContext -> SurfaceViewRenderer(viewContext).also { remoteRenderer = it } },
+                    modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = videoScale.value, scaleY = videoScale.value),
                 )
                 Box(
                     modifier = Modifier
@@ -257,6 +261,7 @@ fun CallScreen(viewModel: CallingViewModel) {
                 Text(text = contact.name, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(text = formatCallDuration(seconds), color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp)
+                Text(text = connectionStatus, color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp)
             }
         } else if (!call.isScreenSharing) {
             Column(
@@ -305,10 +310,8 @@ fun CallScreen(viewModel: CallingViewModel) {
                         Text(text = "Camera off", color = Color.White, fontSize = 10.sp)
                     }
                 } else {
-                    AsyncImage(
-                        model = "https://picsum.photos/seed/self${contact.id}/400/500",
-                        contentDescription = "You",
-                        contentScale = ContentScale.Crop,
+                    AndroidView(
+                        factory = { viewContext -> SurfaceViewRenderer(viewContext).also { localRenderer = it } },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -355,7 +358,7 @@ fun CallScreen(viewModel: CallingViewModel) {
                         icon = Icons.Filled.Refresh,
                         label = "Flip",
                         backgroundColor = Color.White.copy(alpha = 0.22f),
-                        onClick = { viewModel.showToast("Camera switched") },
+                        onClick = { realtimeSession?.switchCamera() },
                     )
                 }
                 ControlButton(
