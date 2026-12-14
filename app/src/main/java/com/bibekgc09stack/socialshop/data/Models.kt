@@ -146,7 +146,7 @@ object MockData {
         ),
         Product(
             id = "p7", title = "Bluetooth Speaker", price = 1499, mrp = 2499,
-            description = " thumping bass, 12-hour playtime, waterproof design",
+            description = "Thumping bass, 12-hour playtime, waterproof design",
             image = "https://picsum.photos/seed/speaker/800/600",
             gallery = gallery("speaker"),
             shopId = "shop_1", category = "Electronics", rating = 4.6f,
@@ -175,7 +175,7 @@ object MockData {
         Product(
             id = "p11", title = "Vitamin C Face Cream", price = 299, mrp = 599,
             description = "Glowing skin formula with Vitamin C and hyaluronic acid",
-            image = "https://picsum.photos/seed/faccream/800/600",
+            image = "https://picsum.photos/seed/facecream/800/600",
             gallery = gallery("facecream"),
             shopId = "shop_2", category = "Beauty", rating = 4.3f,
         ),

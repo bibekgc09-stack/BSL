@@ -139,7 +139,7 @@ fun CartScreen(state: AppState) {
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                itemsIndexed(state.cart) { index, line ->
+                itemsIndexed(state.cart, key = { _, line -> line.productId }) { index, line ->
                     val product = MockData.productById(line.productId)
                     if (product != null) {
                         EntranceBox(index = index, modifier = Modifier.animateItem()) {
