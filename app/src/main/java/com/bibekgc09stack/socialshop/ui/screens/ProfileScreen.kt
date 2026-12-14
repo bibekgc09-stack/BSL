@@ -235,7 +235,7 @@ fun ProfileScreen(state: AppState) {
                 }
             }
 
-            itemsIndexed(state.followedShops()) { index, shop ->
+            itemsIndexed(state.followedShops(), key = { _, shop -> shop.id }) { index, shop ->
                 EntranceBox(index = index, modifier = Modifier.animateItem()) {
                     Card(
                         shape = RoundedCornerShape(18.dp),
@@ -289,7 +289,12 @@ fun ProfileScreen(state: AppState) {
                     Column {
                         menuItems.forEachIndexed { index, entry ->
                             MenuRow(icon = entry.first, title = entry.second) {
-                                selectedMenu = entry.second
+                                when (entry.second) {
+                                    "My Orders" -> state.showOrders = true
+                                    "Wishlist" -> state.showWishlist = true
+                                    "Saved Addresses" -> state.showAddresses = true
+                                    else -> selectedMenu = entry.second
+                                }
                             }
                             if (index < menuItems.lastIndex) {
                                 HorizontalDivider(color = Color(0xFFEEF0F6), modifier = Modifier.padding(horizontal = 18.dp))
