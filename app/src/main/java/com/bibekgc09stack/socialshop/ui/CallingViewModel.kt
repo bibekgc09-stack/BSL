@@ -255,6 +255,7 @@ class CallingViewModel : ViewModel() {
                             senderId = SupabaseRepository.ME_ID,
                             senderName = SupabaseRepository.ME_NAME,
                             isVideo = active.isVideo,
+                            roomId = active.roomId,
                         ),
                     )
                 }
@@ -274,11 +275,12 @@ class CallingViewModel : ViewModel() {
 
     fun acceptIncoming() {
         val contact = _uiState.value.incomingCall ?: return
+        val roomId = _uiState.value.incomingRoomId
         _uiState.update {
             it.copy(
                 incomingCall = null,
                 incomingRoomId = "",
-                activeCall = ActiveCall(contactId = contact.id, isVideo = true, roomId = _uiState.value.incomingRoomId, isCaller = false),
+                activeCall = ActiveCall(contactId = contact.id, isVideo = true, roomId = roomId, isCaller = false),
             )
         }
         broadcastSignalTo(
