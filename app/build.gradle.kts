@@ -70,6 +70,7 @@ android {
 }
 
 dependencies {
+    implementation("org.jetbrains.kotlin:kotlin-stdlib:2.2.10")
     implementation(platform("androidx.compose:compose-bom:2024.09.03"))
 
     implementation("androidx.core:core-ktx:1.13.1")
