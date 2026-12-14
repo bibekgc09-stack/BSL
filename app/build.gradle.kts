@@ -20,7 +20,7 @@ val supabaseAnonKey: String = (project.findProperty("SUPABASE_ANON_KEY") as Stri
 
 android {
     namespace = "com.bibekgc09stack.socialshop"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.bibekgc09stack.socialshop"
