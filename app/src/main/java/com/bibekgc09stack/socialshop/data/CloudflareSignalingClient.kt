@@ -35,7 +35,7 @@ class CloudflareSignalingClient(
         val base = baseUrl.toHttpUrlOrNull()
             ?: throw IllegalArgumentException("Invalid Cloudflare signaling URL")
         val url = base.newBuilder()
-            .scheme("wss")
+            .scheme("https")
             .encodedPath("/")
             .addPathSegment("ws")
             .addPathSegment(roomId)
@@ -44,7 +44,7 @@ class CloudflareSignalingClient(
             .build()
 
         onState("connecting")
-        socket = http.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
+        socket = http.newWebSocket(Request.Builder().url(url.toString().replaceFirst("https://", "wss://")).build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 socket = webSocket
                 onState("connected")
