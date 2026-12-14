@@ -47,6 +47,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -69,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.bibekgc09stack.socialshop.data.Contact
+import com.bibekgc09stack.socialshop.data.RealtimeCallSession
 import com.bibekgc09stack.socialshop.ui.CallingViewModel
 import com.bibekgc09stack.socialshop.ui.components.AvatarCircle
 import com.bibekgc09stack.socialshop.ui.components.bouncyClick
@@ -104,10 +106,15 @@ fun CallScreen(viewModel: CallingViewModel) {
     }
 
     // Camera/mic permissions — zarurat ho to system dialog, deny ho to app toast karke aage badhta hai
+    var permissionsGranted by remember(call.contactId, call.isVideo) {
+        mutableStateOf(
+            (!call.isVideo || ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        if (result.values.any { !it }) {
-            viewModel.showToast("Permission denied — some features are limited")
-        }
+        permissionsGranted = result.values.all { it }
+        if (!permissionsGranted) viewModel.showToast("Camera and microphone permission are required for calls")
     }
     LaunchedEffect(call.contactId, call.isVideo) {
         val needed = mutableListOf<String>()
@@ -118,6 +125,32 @@ fun CallScreen(viewModel: CallingViewModel) {
             needed.add(Manifest.permission.RECORD_AUDIO)
         }
         if (needed.isNotEmpty()) permissionLauncher.launch(needed.toTypedArray())
+    }
+
+    var connectionStatus by remember(call.roomId) { mutableStateOf("Preparing call") }
+    var realtimeSession by remember(call.roomId) { mutableStateOf<RealtimeCallSession?>(null) }
+    LaunchedEffect(call.roomId, permissionsGranted) {
+        if (permissionsGranted && call.roomId.isNotBlank() && realtimeSession == null) {
+            runCatching {
+                RealtimeCallSession(
+                    context = context,
+                    roomId = call.roomId,
+                    displayName = "BSL user",
+                    initiator = call.isCaller,
+                    onState = { connectionStatus = it },
+                )
+            }.onSuccess { realtimeSession = it }
+                .onFailure { connectionStatus = "Call setup failed: ${it.message}" }
+        } else if (call.roomId.isBlank()) {
+            connectionStatus = "Call room is missing — update the app and try again"
+        }
+    }
+    DisposableEffect(realtimeSession) {
+        onDispose { realtimeSession?.close() }
+    }
+    LaunchedEffect(realtimeSession, call.isMuted, call.isCameraOff) {
+        realtimeSession?.setMicrophoneEnabled(!call.isMuted)
+        realtimeSession?.setCameraEnabled(!call.isCameraOff)
     }
 
     // Screen share: asal system permission dialog (MediaProjection)
