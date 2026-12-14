@@ -10,6 +10,7 @@ class RealtimeCallSession(
     roomId: String,
     displayName: String,
     private val initiator: Boolean,
+    isVideo: Boolean,
     onState: (String) -> Unit = {},
 ) {
     private lateinit var engine: WebRtcCallEngine
@@ -22,7 +23,7 @@ class RealtimeCallSession(
     )
 
     init {
-        engine = WebRtcCallEngine(context, signaling, onState)
+        engine = WebRtcCallEngine(context, signaling, isVideo, onState)
         engine.connect(initiator)
     }
 
