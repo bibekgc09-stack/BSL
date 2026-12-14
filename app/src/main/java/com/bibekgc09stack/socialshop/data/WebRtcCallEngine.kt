@@ -1,0 +1,206 @@
+package com.bibekgc09stack.socialshop.data
+
+import android.content.Context
+import org.json.JSONObject
+import org.webrtc.AudioSource
+import org.webrtc.AudioTrack
+import org.webrtc.Camera2Enumerator
+import org.webrtc.CameraVideoCapturer
+import org.webrtc.DefaultVideoDecoderFactory
+import org.webrtc.DefaultVideoEncoderFactory
+import org.webrtc.EglBase
+import org.webrtc.IceCandidate
+import org.webrtc.MediaConstraints
+import org.webrtc.PeerConnection
+import org.webrtc.PeerConnectionFactory
+import org.webrtc.SdpObserver
+import org.webrtc.SessionDescription
+import org.webrtc.SurfaceTextureHelper
+import org.webrtc.VideoSource
+import org.webrtc.VideoTrack
+
+/**
+ * Native 1:1 WebRTC media engine. Pair with CloudflareSignalingClient.
+ * The caller initiates an offer; the other participant answers. TURN credentials
+ * should be supplied by a trusted backend for reliable calls across restrictive NATs.
+ */
+class WebRtcCallEngine(
+    context: Context,
+    private val signaling: CloudflareSignalingClient,
+    private val onState: (String) -> Unit = {},
+) {
+    private val appContext = context.applicationContext
+    private val egl = EglBase.create()
+    private val factory: PeerConnectionFactory
+    private var peer: PeerConnection? = null
+    private var capturer: CameraVideoCapturer? = null
+    private var textureHelper: SurfaceTextureHelper? = null
+    private var videoSource: VideoSource? = null
+    private var audioSource: AudioSource? = null
+    private var localVideo: VideoTrack? = null
+    private var localAudio: AudioTrack? = null
+    private var offerStarted = false
+    private var closed = false
+
+    init {
+        PeerConnectionFactory.initialize(
+            PeerConnectionFactory.InitializationOptions.builder(appContext).createInitializationOptions(),
+        )
+        factory = PeerConnectionFactory.builder()
+            .setVideoEncoderFactory(DefaultVideoEncoderFactory(egl.eglBaseContext, true, true))
+            .setVideoDecoderFactory(DefaultVideoDecoderFactory(egl.eglBaseContext))
+            .createPeerConnectionFactory()
+        peer = createPeerConnection()
+        createLocalMedia()
+    }
+
+    fun connect(initiator: Boolean) {
+        signaling.connect()
+        onState("waiting for participant")
+    }
+
+    /** Feed every decoded Cloudflare room message here. */
+    fun onSignal(message: JSONObject, initiator: Boolean) {
+        when (message.optString("type")) {
+            "room-state" -> {
+                val peers = message.optJSONArray("peers")
+                if (initiator && peers != null && peers.length() > 0) createOffer()
+            }
+            "peer-joined" -> if (initiator) createOffer()
+            "offer" -> {
+                val sdp = message.optString("sdp")
+                if (sdp.isNotBlank()) setRemoteAndAnswer(sdp)
+            }
+            "answer" -> {
+                val sdp = message.optString("sdp")
+                if (sdp.isNotBlank()) setRemote(sdp, SessionDescription.Type.ANSWER)
+            }
+            "ice-candidate" -> {
+                val candidate = IceCandidate(
+                    message.optString("sdpMid").ifBlank { null },
+                    message.optInt("sdpMLineIndex"),
+                    message.optString("candidate"),
+                )
+                if (candidate.sdp.isNotBlank()) peer?.addIceCandidate(candidate)
+            }
+            "peer-left" -> onState("participant left")
+        }
+    }
+
+    fun setMicrophoneEnabled(enabled: Boolean) { localAudio?.setEnabled(enabled) }
+    fun setCameraEnabled(enabled: Boolean) { localVideo?.setEnabled(enabled) }
+    fun switchCamera() { capturer?.switchCamera(null) }
+
+    private fun createPeerConnection(): PeerConnection? {
+        val iceServers = listOf(
+            PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
+        )
+        val config = PeerConnection.RTCConfiguration(iceServers).apply {
+            sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+        }
+        return factory.createPeerConnection(config, object : PeerConnection.Observer {
+            override fun onSignalingChange(state: PeerConnection.SignalingState) = Unit
+            override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
+                onState("ICE: ${state.name.lowercase()}")
+            }
+            override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
+            override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) = Unit
+            override fun onIceCandidate(candidate: IceCandidate) {
+                signaling.send(
+                    "ice-candidate",
+                    payload = JSONObject()
+                        .put("candidate", candidate.sdp)
+                        .put("sdpMid", candidate.sdpMid)
+                        .put("sdpMLineIndex", candidate.sdpMLineIndex),
+                )
+            }
+            override fun onIceCandidatesRemoved(candidates: Array<IceCandidate>) = Unit
+            override fun onAddStream(stream: org.webrtc.MediaStream) = Unit
+            override fun onRemoveStream(stream: org.webrtc.MediaStream) = Unit
+            override fun onDataChannel(channel: org.webrtc.DataChannel) = Unit
+            override fun onRenegotiationNeeded() = Unit
+            override fun onAddTrack(receiver: org.webrtc.RtpReceiver, streams: Array<out org.webrtc.MediaStream>) = Unit
+        })
+    }
+
+    private fun createLocalMedia() {
+        audioSource = factory.createAudioSource(MediaConstraints())
+        localAudio = factory.createAudioTrack("bsl-audio", audioSource)
+        peer?.addTrack(localAudio, listOf("bsl-stream"))
+
+        val enumerator = Camera2Enumerator(appContext)
+        val cameraName = enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
+            ?: enumerator.deviceNames.firstOrNull()
+        if (cameraName != null) {
+            capturer = enumerator.createCapturer(cameraName, null)
+            videoSource = factory.createVideoSource(false)
+            textureHelper = SurfaceTextureHelper.create("BSL-Camera", egl.eglBaseContext)
+            capturer?.initialize(textureHelper, appContext, videoSource?.capturerObserver)
+            capturer?.startCapture(1280, 720, 24)
+            localVideo = factory.createVideoTrack("bsl-video", videoSource)
+            peer?.addTrack(localVideo, listOf("bsl-stream"))
+        }
+    }
+
+    private fun createOffer() {
+        if (offerStarted || closed) return
+        offerStarted = true
+        peer?.createOffer(object : SdpObserver {
+            override fun onCreateSuccess(description: SessionDescription) {
+                peer?.setLocalDescription(SimpleSdpObserver, description)
+                signaling.send("offer", payload = JSONObject().put("sdp", description.description))
+            }
+            override fun onSetSuccess() = Unit
+            override fun onCreateFailure(error: String) { onState("offer failed: $error") }
+            override fun onSetFailure(error: String) { onState("local SDP failed: $error") }
+        }, MediaConstraints())
+    }
+
+    private fun setRemoteAndAnswer(sdp: String) {
+        val description = SessionDescription(SessionDescription.Type.OFFER, sdp)
+        peer?.setRemoteDescription(object : SdpObserver {
+            override fun onSetSuccess() {
+                peer?.createAnswer(object : SdpObserver {
+                    override fun onCreateSuccess(answer: SessionDescription) {
+                        peer?.setLocalDescription(SimpleSdpObserver, answer)
+                        signaling.send("answer", payload = JSONObject().put("sdp", answer.description))
+                    }
+                    override fun onSetSuccess() = Unit
+                    override fun onCreateFailure(error: String) { onState("answer failed: $error") }
+                    override fun onSetFailure(error: String) { onState("answer SDP failed: $error") }
+                }, MediaConstraints())
+            }
+            override fun onCreateSuccess(description: SessionDescription) = Unit
+            override fun onCreateFailure(error: String) { onState("remote offer failed: $error") }
+            override fun onSetFailure(error: String) { onState("remote offer failed: $error") }
+        }, description)
+    }
+
+    private fun setRemote(sdp: String, type: SessionDescription.Type) {
+        peer?.setRemoteDescription(SimpleSdpObserver, SessionDescription(type, sdp))
+    }
+
+    fun close() {
+        if (closed) return
+        closed = true
+        runCatching { capturer?.stopCapture() }
+        capturer?.dispose()
+        textureHelper?.dispose()
+        localVideo?.dispose()
+        localAudio?.dispose()
+        videoSource?.dispose()
+        audioSource?.dispose()
+        peer?.close()
+        peer?.dispose()
+        factory.dispose()
+        egl.release()
+        signaling.disconnect()
+    }
+
+    private object SimpleSdpObserver : SdpObserver {
+        override fun onCreateSuccess(description: SessionDescription) = Unit
+        override fun onSetSuccess() = Unit
+        override fun onCreateFailure(error: String) = Unit
+        override fun onSetFailure(error: String) = Unit
+    }
+}
