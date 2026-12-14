@@ -2,6 +2,7 @@ package com.bibekgc09stack.socialshop.data
 
 import android.content.Context
 import org.json.JSONObject
+import org.webrtc.SurfaceViewRenderer
 
 /** Owns one Cloudflare signaling socket and one native WebRTC peer connection. */
 class RealtimeCallSession(
@@ -25,6 +26,8 @@ class RealtimeCallSession(
         engine.connect(initiator)
     }
 
+    fun attachLocalRenderer(renderer: SurfaceViewRenderer) = engine.attachLocalRenderer(renderer)
+    fun attachRemoteRenderer(renderer: SurfaceViewRenderer) = engine.attachRemoteRenderer(renderer)
     fun setMicrophoneEnabled(enabled: Boolean) = engine.setMicrophoneEnabled(enabled)
     fun setCameraEnabled(enabled: Boolean) = engine.setCameraEnabled(enabled)
     fun switchCamera() = engine.switchCamera()
