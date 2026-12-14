@@ -141,6 +141,7 @@ fun CallScreen(viewModel: CallingViewModel) {
                     roomId = call.roomId,
                     displayName = "BSL user",
                     initiator = call.isCaller,
+                    isVideo = call.isVideo,
                     onState = { connectionStatus = it },
                 )
             }.onSuccess { realtimeSession = it }
