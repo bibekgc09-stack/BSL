@@ -44,6 +44,8 @@ class WebRtcCallEngine(
     private var remoteRenderer: SurfaceViewRenderer? = null
     private var localAudio: AudioTrack? = null
     private var offerStarted = false
+    private var hasRemoteDescription = false
+    private val pendingRemoteIce = mutableListOf<IceCandidate>()
     private var closed = false
 
     init {
@@ -85,7 +87,9 @@ class WebRtcCallEngine(
                     message.optInt("sdpMLineIndex"),
                     message.optString("candidate"),
                 )
-                if (candidate.sdp.isNotBlank()) peer?.addIceCandidate(candidate)
+                if (candidate.sdp.isNotBlank()) {
+                    if (hasRemoteDescription) peer?.addIceCandidate(candidate) else pendingRemoteIce.add(candidate)
+                }
             }
             "peer-left" -> onState("participant left")
         }
@@ -175,8 +179,12 @@ class WebRtcCallEngine(
         offerStarted = true
         peer?.createOffer(object : SdpObserver {
             override fun onCreateSuccess(description: SessionDescription) {
-                peer?.setLocalDescription(SimpleSdpObserver, description)
-                signaling.send("offer", payload = JSONObject().put("sdp", description.description))
+                peer?.setLocalDescription(object : SdpObserver {
+                    override fun onSetSuccess() { signaling.send("offer", payload = JSONObject().put("sdp", description.description)) }
+                    override fun onCreateSuccess(value: SessionDescription) = Unit
+                    override fun onCreateFailure(error: String) = Unit
+                    override fun onSetFailure(error: String) { onState("local offer failed: $error") }
+                }, description)
             }
             override fun onSetSuccess() = Unit
             override fun onCreateFailure(error: String) { onState("offer failed: $error") }
@@ -188,10 +196,16 @@ class WebRtcCallEngine(
         val description = SessionDescription(SessionDescription.Type.OFFER, sdp)
         peer?.setRemoteDescription(object : SdpObserver {
             override fun onSetSuccess() {
+                hasRemoteDescription = true
+                flushPendingIce()
                 peer?.createAnswer(object : SdpObserver {
                     override fun onCreateSuccess(answer: SessionDescription) {
-                        peer?.setLocalDescription(SimpleSdpObserver, answer)
-                        signaling.send("answer", payload = JSONObject().put("sdp", answer.description))
+                        peer?.setLocalDescription(object : SdpObserver {
+                            override fun onSetSuccess() { signaling.send("answer", payload = JSONObject().put("sdp", answer.description)) }
+                            override fun onCreateSuccess(value: SessionDescription) = Unit
+                            override fun onCreateFailure(error: String) = Unit
+                            override fun onSetFailure(error: String) { onState("local answer failed: $error") }
+                        }, answer)
                     }
                     override fun onSetSuccess() = Unit
                     override fun onCreateFailure(error: String) { onState("answer failed: $error") }
@@ -205,7 +219,17 @@ class WebRtcCallEngine(
     }
 
     private fun setRemote(sdp: String, type: SessionDescription.Type) {
-        peer?.setRemoteDescription(SimpleSdpObserver, SessionDescription(type, sdp))
+        peer?.setRemoteDescription(object : SdpObserver {
+            override fun onSetSuccess() { hasRemoteDescription = true; flushPendingIce() }
+            override fun onCreateSuccess(description: SessionDescription) = Unit
+            override fun onCreateFailure(error: String) = Unit
+            override fun onSetFailure(error: String) { onState("remote SDP failed: $error") }
+        }, SessionDescription(type, sdp))
+    }
+
+    private fun flushPendingIce() {
+        pendingRemoteIce.toList().forEach { peer?.addIceCandidate(it) }
+        pendingRemoteIce.clear()
     }
 
     fun close() {
