@@ -1,6 +1,7 @@
 package com.bibekgc09stack.socialshop.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -77,6 +78,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -132,13 +134,13 @@ private val BANNERS = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(state: AppState) {
-    // Feed state ViewModel + StateFlow se aata hai (refresh, quick filter, final list)
     val homeViewModel: HomeViewModel = viewModel()
     val uiState by homeViewModel.uiState.collectAsState()
 
-    // Shared filters (search/category/shop) badalte hi feed dobara banao — background thread par
-    LaunchedEffect(state.searchQuery, state.selectedCategory, state.shopFilterId) {
-        homeViewModel.applyFilters(state)
+    // Feed derivation ViewModel me combine(snapshotFlow, quickFilter) se hoti hai —
+    // Home sirf ek baar bind karta hai, baaki sab StateFlow khud sambhalta hai.
+    LaunchedEffect(state) {
+        homeViewModel.bind(state)
     }
 
     val searching = state.searchQuery.isNotBlank()
@@ -148,17 +150,16 @@ fun HomeScreen(state: AppState) {
     val scope = rememberCoroutineScope()
     val showTopFab by remember { derivedStateOf { listState.firstVisibleItemIndex > 2 } }
 
-    // Promo block scroll par collapse hoga — hysteresis ke saath taaki boundary par flicker na ho:
-    // 220px se zyada scroll = collapse, 60px se kam = wapas expand.
-    var promoCollapsed by remember { mutableStateOf(false) }
+    // Scroll-reactive header: zyada scroll = collapse, upar wapas = expand (hysteresis ke saath)
+    var headerCollapsed by remember { mutableStateOf(false) }
     LaunchedEffect(listState) {
         snapshotFlow {
             listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
         }.collect { (index, offset) ->
-            promoCollapsed = when {
+            headerCollapsed = when {
                 index > 0 || offset > 220 -> true
                 index == 0 && offset < 60 -> false
-                else -> promoCollapsed
+                else -> headerCollapsed
             }
         }
     }
@@ -168,145 +169,132 @@ fun HomeScreen(state: AppState) {
             .fillMaxSize()
             .background(LightGreyBg),
     ) {
-        // ---- Fixed header: location + actions + search (hamesha visible) ----
-        Surface(
-            color = Color.White,
-            shadowElevation = 2.dp,
-            modifier = Modifier.fillMaxWidth(),
+        // ---- Full top block: location + search + quick chips + categories + banner ----
+        AnimatedVisibility(
+            visible = !headerCollapsed,
+            enter = expandVertically(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)) + fadeIn(),
+            exit = shrinkVertically(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)) + fadeOut(),
         ) {
             Column(
-                modifier = Modifier.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 14.dp),
+                modifier = Modifier.animateContentSize(
+                    spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)
+                ),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Filled.LocationOn,
-                        contentDescription = null,
-                        tint = PrimaryBlue,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(text = "Deliver to", color = TextGrey, fontSize = 11.sp)
-                        Text(text = "Home - 110001", color = InkText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Box {
-                        IconButton(onClick = {}) {
+                Surface(
+                    color = Color.White,
+                    shadowElevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 14.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Filled.Notifications,
-                                contentDescription = "Notifications",
-                                tint = InkText,
+                                imageVector = Icons.Filled.LocationOn,
+                                contentDescription = null,
+                                tint = PrimaryBlue,
+                                modifier = Modifier.size(20.dp),
                             )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(text = "Deliver to", color = TextGrey, fontSize = 11.sp)
+                                Text(text = "Home - 110001", color = InkText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Box {
+                                IconButton(onClick = {}) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Notifications,
+                                        contentDescription = "Notifications",
+                                        tint = InkText,
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(top = 10.dp, end = 10.dp)
+                                        .size(9.dp)
+                                        .clip(CircleShape)
+                                        .background(DiscountRed),
+                                )
+                            }
+                            if (state.cartItemCount() > 0) {
+                                BadgedBox(
+                                    badge = {
+                                        Badge { Text(state.cartItemCount().toString()) }
+                                    },
+                                    modifier = Modifier.bouncyClick { state.tab = Tab.CART },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.ShoppingCart,
+                                        contentDescription = "Cart",
+                                        tint = InkText,
+                                    )
+                                }
+                            } else {
+                                IconButton(onClick = { state.tab = Tab.CART }) {
+                                    Icon(
+                                        imageVector = Icons.Filled.ShoppingCart,
+                                        contentDescription = "Cart",
+                                        tint = InkText,
+                                    )
+                                }
+                            }
                         }
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = 10.dp, end = 10.dp)
-                                .size(9.dp)
-                                .clip(CircleShape)
-                                .background(DiscountRed),
-                        )
-                    }
-                    if (state.cartItemCount() > 0) {
-                        BadgedBox(
-                            badge = {
-                                Badge { Text(state.cartItemCount().toString()) }
-                            },
-                            modifier = Modifier.bouncyClick { state.tab = Tab.CART },
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.ShoppingCart,
-                                contentDescription = "Cart",
-                                tint = InkText,
-                            )
-                        }
-                    } else {
-                        IconButton(onClick = { state.tab = Tab.CART }) {
-                            Icon(
-                                imageVector = Icons.Filled.ShoppingCart,
-                                contentDescription = "Cart",
-                                tint = InkText,
-                            )
-                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        SearchPill(state = state, modifier = Modifier.fillMaxWidth())
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                QuickChipsRow(
+                    selected = uiState.quickFilter,
+                    onSelect = { filter -> homeViewModel.selectQuickFilter(filter) },
+                )
 
-                Surface(
-                    color = Color(0xFFF1F2FA),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Search,
-                            contentDescription = "Search",
-                            tint = PrimaryBlue,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(modifier = Modifier.padding(horizontal = 5.dp))
-                        BasicTextField(
-                            value = state.searchQuery,
-                            onValueChange = { state.searchQuery = it },
-                            singleLine = true,
-                            textStyle = TextStyle(color = InkText, fontSize = 15.sp),
-                            modifier = Modifier.weight(1f),
-                            decorationBox = { inner ->
-                                Box {
-                                    if (state.searchQuery.isEmpty()) {
-                                        Text(
-                                            text = "Search products, shops, brands...",
-                                            color = TextGrey,
-                                            fontSize = 15.sp,
-                                        )
-                                    }
-                                    inner()
-                                }
-                            },
-                        )
-                        if (state.searchQuery.isNotEmpty()) {
-                            IconButton(
-                                onClick = { state.searchQuery = "" },
-                                modifier = Modifier.size(28.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
-                                    contentDescription = "Clear search",
-                                    tint = TextGrey,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                    }
+                if (!searching) {
+                    CategoriesSection(state)
+                    BannerSection(pagerState) { category -> state.selectedCategory = category }
                 }
             }
         }
 
-        // ---- Quick-action chips: hamesha visible, feed turant filter karte hain ----
-        QuickChipsRow(
-            selected = uiState.quickFilter,
-            onSelect = { filter -> homeViewModel.selectQuickFilter(filter, state) },
-        )
-
-        // ---- Collapsible promo block: scroll upar = smooth shrink, neeche = wapas expand ----
+        // ---- Mini bar: header collapse hone par bhi search + location accessible ----
         AnimatedVisibility(
-            visible = !promoCollapsed && !searching,
+            visible = headerCollapsed,
             enter = expandVertically(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)) + fadeIn(),
             exit = shrinkVertically(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)) + fadeOut(),
         ) {
-            Column {
-                CategoriesSection(state)
-                BannerSection(pagerState) { category -> state.selectedCategory = category }
+            Surface(
+                color = Color.White,
+                shadowElevation = 2.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.LocationOn,
+                        contentDescription = null,
+                        tint = PrimaryBlue,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(text = "110001", color = InkText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    SearchPill(state = state, modifier = Modifier.weight(1f), verticalPadding = 9.dp)
+                }
             }
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             PullToRefreshBox(
                 isRefreshing = uiState.isRefreshing,
-                onRefresh = { homeViewModel.refresh(state) },
+                onRefresh = {
+                    headerCollapsed = false
+                    homeViewModel.refresh(state)
+                },
                 modifier = Modifier.fillMaxSize(),
             ) {
                 LazyColumn(
@@ -347,7 +335,9 @@ fun HomeScreen(state: AppState) {
                     }
 
                     if (filtered.isEmpty()) {
-                        item { EmptyResults(state) }
+                        item {
+                            EmptyResults(state, onClearAll = { homeViewModel.clearAllFilters(state) })
+                        }
                     } else {
                         val rows = filtered.chunked(2)
                         itemsIndexed(rows, key = { _, row -> row.first().id }) { rowIndex, rowProducts ->
@@ -396,6 +386,60 @@ fun HomeScreen(state: AppState) {
                     Icon(
                         imageVector = Icons.Filled.KeyboardArrowUp,
                         contentDescription = "Back to top",
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchPill(state: AppState, modifier: Modifier = Modifier, verticalPadding: Dp = 12.dp) {
+    Surface(
+        color = Color(0xFFF1F2FA),
+        shape = RoundedCornerShape(16.dp),
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = verticalPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Search,
+                contentDescription = "Search",
+                tint = PrimaryBlue,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.padding(horizontal = 5.dp))
+            BasicTextField(
+                value = state.searchQuery,
+                onValueChange = { state.searchQuery = it },
+                singleLine = true,
+                textStyle = TextStyle(color = InkText, fontSize = 15.sp),
+                modifier = Modifier.weight(1f),
+                decorationBox = { inner ->
+                    Box {
+                        if (state.searchQuery.isEmpty()) {
+                            Text(
+                                text = "Search products, shops, brands...",
+                                color = TextGrey,
+                                fontSize = 15.sp,
+                            )
+                        }
+                        inner()
+                    }
+                },
+            )
+            if (state.searchQuery.isNotEmpty()) {
+                IconButton(
+                    onClick = { state.searchQuery = "" },
+                    modifier = Modifier.size(28.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Clear search",
+                        tint = TextGrey,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -622,7 +666,7 @@ private fun FlashSaleSection(state: AppState) {
         Spacer(modifier = Modifier.height(12.dp))
 
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(MockData.products.take(8)) { product ->
@@ -733,110 +777,9 @@ private fun DealCard(product: Product, state: AppState, onClick: () -> Unit) {
                         .height(34.dp),
                     contentPadding = PaddingValues(0.dp),
                 ) {
-                    Text(text = "ADD", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(text = "ADD", fontSize = 12.sp, fontWeight =apt
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun StoriesSection(state: AppState) {
-    Column(modifier = Modifier.padding(top = 22.dp)) {
-        Text(
-            text = "Shops to follow",
-            fontSize = 18.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = InkText,
-            modifier = Modifier.padding(horizontal = 20.dp),
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            items(MockData.shops()) { shop ->
-                val active = state.shopFilterId == shop.id
-                val following = state.isFollowing(shop.id)
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.bouncyClick {
-                        state.shopFilterId = if (active) null else shop.id
-                        state.tab = Tab.SHOP
-                    },
-                ) {
-                    GradientAvatar(url = shop.avatar, sizeDp = 64)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = shop.name,
-                        fontSize = 12.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        color = if (active) PrimaryBlue else InkText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = if (following) "Following" else "Follow",
-                        fontSize = 11.sp,
-                        color = if (following) PrimaryBlue else TextGrey,
-                        fontWeight = if (following) FontWeight.SemiBold else FontWeight.Normal,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun EmptyResults(state: AppState) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(88.dp)
-                .clip(CircleShape)
-                .background(Color(0xFFE0E7FF)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Search,
-                contentDescription = null,
-                tint = PrimaryBlue,
-                modifier = Modifier.size(40.dp),
-            )
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = "No products found",
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = InkText,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = "Search ya category change karke dekho",
-            fontSize = 14.sp,
-            color = TextGrey,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(14.dp))
-        Surface(
-            color = PrimaryBlue,
-            shape = RoundedCornerShape(50.dp),
-            shadowElevation = 3.dp,
-            modifier = Modifier.bouncyClick { state.clearFilters() },
-        ) {
-            Text(
-                text = "Clear filters",
-                color = Color.White,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp),
-            )
         }
     }
 }
