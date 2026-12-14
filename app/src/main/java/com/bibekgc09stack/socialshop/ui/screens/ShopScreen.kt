@@ -34,7 +34,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,7 +68,6 @@ fun ShopScreen(state: AppState) {
             subtitle = "Discover shops & products",
         )
 
-        // ---- Search bar (Home ke saath shared state) ----
         Surface(
             color = Color.White,
             shadowElevation = 1.dp,
@@ -129,7 +127,6 @@ fun ShopScreen(state: AppState) {
             }
         }
 
-        // ---- Active filters bar (jo bhi filter laga hai, saaf dikhega) ----
         if (hasAnyFilter) {
             Spacer(modifier = Modifier.height(14.dp))
             Row(
@@ -170,7 +167,7 @@ fun ShopScreen(state: AppState) {
         Spacer(modifier = Modifier.height(12.dp))
 
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             itemsIndexed(MockData.shops(), key = { _, shop -> shop.id }) { index, shop ->
@@ -190,7 +187,6 @@ fun ShopScreen(state: AppState) {
                                 .padding(16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            // Tap area sirf shop info par hai — Follow button alag hai, takraav nahi hoga
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier.bouncyClick {
@@ -206,6 +202,8 @@ fun ShopScreen(state: AppState) {
                                     color = InkText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 )
                                 Text(
                                     text = "@${shop.username}",
@@ -213,16 +211,24 @@ fun ShopScreen(state: AppState) {
                                     color = TextGrey,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 )
                                 Text(
                                     text = "${MockData.formatCount(shop.followers)} followers",
                                     fontSize = 11.sp,
                                     color = TextGrey,
+                                    maxLines = 1,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 )
                                 Text(
                                     text = "$productCount products",
                                     fontSize = 11.sp,
                                     color = TextGrey,
+                                    maxLines = 1,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 )
                             }
                             Spacer(modifier = Modifier.height(10.dp))
@@ -235,10 +241,16 @@ fun ShopScreen(state: AppState) {
                             if (selected) {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "Showing products • tap shop again to clear",
+                                    text = "Showing products — tap again to clear",
                                     fontSize = 10.sp,
+                                    lineHeight = 13.sp,
                                     color = PrimaryBlue,
-                                    textAlign = TextAlign.Center,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    maxLines = 2,
+                                    softWrap = true,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 4.dp),
                                 )
                             }
                         }

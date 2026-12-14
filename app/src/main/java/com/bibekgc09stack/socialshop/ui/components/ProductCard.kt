@@ -154,7 +154,7 @@ fun ProductCard(
                 }
             }
 
-            Column(modifier = Modifier.padding(12.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                 Text(
                     text = product.title,
                     fontSize = 14.sp,
@@ -166,7 +166,7 @@ fun ProductCard(
                     modifier = Modifier.height(36.dp),
                 )
 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
@@ -197,6 +197,7 @@ fun ProductCard(
                         text = "($ratingsCount)",
                         fontSize = 11.sp,
                         color = TextGrey,
+                        maxLines = 1,
                     )
                     if (shop != null) {
                         Spacer(modifier = Modifier.padding(horizontal = 4.dp))
@@ -206,11 +207,12 @@ fun ProductCard(
                             color = TextGrey,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -229,11 +231,13 @@ fun ProductCard(
                                 textDecoration = TextDecoration.LineThrough,
                             )
                         }
+                        Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = if (product.price >= 499) "Free delivery" else "$offPercent% off • +₹49 delivery",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (product.price >= 499) SuccessGreen else TextGrey,
+                            maxLines = 1,
                         )
                     }
                     Box(
@@ -243,7 +247,7 @@ fun ProductCard(
                                 added = true
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             }
-                            .size(40.dp)
+                            .size(42.dp)
                             .clip(CircleShape)
                             .background(addBgColor),
                         contentAlignment = Alignment.Center,
@@ -252,7 +256,7 @@ fun ProductCard(
                             imageVector = if (added) Icons.Filled.Check else Icons.Filled.ShoppingCart,
                             contentDescription = "Add to cart",
                             tint = Color.White,
-                            modifier = Modifier.size(19.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
