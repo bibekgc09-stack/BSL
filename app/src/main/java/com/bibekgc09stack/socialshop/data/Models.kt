@@ -38,6 +38,22 @@ data class Review(
     val helpful: Int,
 )
 
+data class Address(
+    val name: String,
+    val line: String,
+    val pincode: String,
+    val type: String,
+)
+
+data class Order(
+    val id: String,
+    val items: List<CartLine>,
+    val total: Int,
+    val addressIndex: Int,
+    val paymentMethod: String,
+    val dateLabel: String,
+)
+
 object MockData {
 
     val currentUser = User(
