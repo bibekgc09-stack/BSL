@@ -4,16 +4,22 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bibekgc09stack.socialshop.data.ActiveCall
 import com.bibekgc09stack.socialshop.data.CallLog
+import com.bibekgc09stack.socialshop.data.CallLogDto
 import com.bibekgc09stack.socialshop.data.CallMockData
 import com.bibekgc09stack.socialshop.data.CallSettings
+import com.bibekgc09stack.socialshop.data.CallSignal
 import com.bibekgc09stack.socialshop.data.ChatMessage
 import com.bibekgc09stack.socialshop.data.Contact
+import com.bibekgc09stack.socialshop.data.MessageDto
+import com.bibekgc09stack.socialshop.data.SupabaseRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -30,8 +36,12 @@ data class CallingUiState(
 )
 
 /**
- * VideoCall app ka ViewModel — contacts, chats, call logs, active call aur
- * settings sab yahan StateFlow me rehte hain. Screens sirf observe karti hain.
+ * VideoCall app ka ViewModel.
+ *
+ * Supabase keys configured hon to [bindSupabase] database se contacts/messages/
+ * call-logs load karta hai, Realtime se naye messages aur call signals sunta hai,
+ * aur bheje gaye messages/photo/video + call events database/broadcast par daalta hai.
+ * Keys na hon to sab kuch pehle jaise demo mode me chalta hai (koi crash nahi).
  */
 class CallingViewModel : ViewModel() {
 
@@ -47,6 +57,59 @@ class CallingViewModel : ViewModel() {
         "Done, received it.",
     )
 
+    private var supabaseRepo: SupabaseRepository? = null
+    private var supabaseBound = false
+
+    val isLiveSupabase: Boolean get() = supabaseRepo?.isConfigured == true
+
+    fun bindSupabase(repository: SupabaseRepository) {
+        if (supabaseBound) return
+        supabaseBound = true
+        supabaseRepo = repository
+        if (!repository.isConfigured) return
+        viewModelScope.launch {
+            try {
+                val profiles = repository.fetchProfiles()
+                if (profiles.isNotEmpty()) {
+                    _uiState.update { it.copy(contacts = profiles) }
+                }
+                val chats = repository.fetchMessages()
+                if (chats.isNotEmpty()) {
+                    _uiState.update { it.copy(chats = chats) }
+                }
+                val logs = repository.fetchCallLogs()
+                if (logs.isNotEmpty()) {
+                    _uiState.update { it.copy(callLogs = logs) }
+                }
+                launch {
+                    repository.subscribeIncomingMessages()
+                    repository.incomingMessagesFlow()?.collect { dto ->
+                        if (dto.senderId == SupabaseRepository.ME_ID) return@collect
+                        appendMessage(
+                            dto.senderId,
+                            ChatMessage(
+                                id = dto.id ?: newId(),
+                                fromMe = false,
+                                text = dto.text,
+                                imageUri = dto.imageUrl,
+                                videoUri = dto.videoUrl,
+                                timeLabel = nowTime(),
+                            ),
+                        )
+                    }
+                }
+                launch {
+                    repository.subscribeIncomingSignals()
+                    repository.incomingSignalsFlow()?.collect { signal ->
+                        handleSignal(signal)
+                    }
+                }
+            } catch (e: Exception) {
+                showToast("Supabase load failed — continuing in demo mode")
+            }
+        }
+    }
+
     fun contactById(id: String): Contact? =
         _uiState.value.contacts.find { it.id == id }
 
@@ -59,7 +122,18 @@ class CallingViewModel : ViewModel() {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return
         appendMessage(contactId, ChatMessage(id = newId(), fromMe = true, text = trimmed, timeLabel = nowTime()))
-        scheduleReply(contactId, wasMedia = false)
+        val repo = supabaseRepo
+        if (repo != null && repo.isConfigured) {
+            viewModelScope.launch {
+                runCatching {
+                    val dto = MessageDto(senderId = SupabaseRepository.ME_ID, receiverId = contactId, text = trimmed)
+                    repo.insertMessage(dto)
+                    repo.broadcastMessage(dto)
+                }
+            }
+        } else {
+            scheduleReply(contactId, wasMedia = false)
+        }
     }
 
     fun sendMedia(contactId: String, uri: String, isVideo: Boolean) {
@@ -73,7 +147,25 @@ class CallingViewModel : ViewModel() {
                 timeLabel = nowTime(),
             ),
         )
-        scheduleReply(contactId, wasMedia = true)
+        val repo = supabaseRepo
+        if (repo != null && repo.isConfigured) {
+            viewModelScope.launch {
+                runCatching {
+                    val publicUrl = withContext(Dispatchers.IO) { repo.uploadMedia(uri, isVideo) } ?: uri
+                    val dto = MessageDto(
+                        senderId = SupabaseRepository.ME_ID,
+                        receiverId = contactId,
+                        text = "",
+                        imageUrl = if (isVideo) null else publicUrl,
+                        videoUrl = if (isVideo) publicUrl else null,
+                    )
+                    repo.insertMessage(dto)
+                    repo.broadcastMessage(dto)
+                }
+            }
+        } else {
+            scheduleReply(contactId, wasMedia = true)
+        }
     }
 
     private fun appendMessage(contactId: String, message: ChatMessage) {
@@ -104,6 +196,16 @@ class CallingViewModel : ViewModel() {
 
     fun startCall(contact: Contact, isVideo: Boolean) {
         _uiState.update { it.copy(activeCall = ActiveCall(contactId = contact.id, isVideo = isVideo)) }
+        broadcastSignalTo(
+            contact.id,
+            CallSignal(
+                type = "offer",
+                senderId = SupabaseRepository.ME_ID,
+                senderName = SupabaseRepository.ME_NAME,
+                senderAvatar = "https://ui-avatars.com/api/?name=Alex+Johnson&background=128C7E&color=fff",
+                isVideo = isVideo,
+            ),
+        )
     }
 
     fun toggleMute() = updateActiveCall { it.copy(isMuted = !it.isMuted) }
@@ -133,9 +235,34 @@ class CallingViewModel : ViewModel() {
             durationLabel = durationLabel,
         )
         _uiState.update { it.copy(activeCall = null, callLogs = listOf(log) + it.callLogs) }
+        val repo = supabaseRepo
+        if (repo != null && repo.isConfigured) {
+            viewModelScope.launch {
+                runCatching {
+                    repo.insertCallLog(
+                        CallLogDto(
+                            callerId = SupabaseRepository.ME_ID,
+                            receiverId = active.contactId,
+                            isVideo = active.isVideo,
+                            direction = "Outgoing",
+                            durationSec = parseDurationSeconds(durationLabel),
+                        )
+                    )
+                    repo.broadcastSignal(
+                        active.contactId,
+                        CallSignal(
+                            type = "end",
+                            senderId = SupabaseRepository.ME_ID,
+                            senderName = SupabaseRepository.ME_NAME,
+                            isVideo = active.isVideo,
+                        ),
+                    )
+                }
+            }
+        }
     }
 
-    // ---------- Incoming call (demo simulation) ----------
+    // ---------- Incoming call ----------
 
     fun simulateIncoming() {
         if (_uiState.value.activeCall != null || _uiState.value.incomingCall != null) return
@@ -153,6 +280,10 @@ class CallingViewModel : ViewModel() {
                 activeCall = ActiveCall(contactId = contact.id, isVideo = true),
             )
         }
+        broadcastSignalTo(
+            contact.id,
+            CallSignal(type = "accept", senderId = SupabaseRepository.ME_ID, senderName = SupabaseRepository.ME_NAME, isVideo = true),
+        )
     }
 
     fun declineIncoming() {
@@ -166,7 +297,47 @@ class CallingViewModel : ViewModel() {
             durationLabel = "Missed",
         )
         _uiState.update { it.copy(incomingCall = null, callLogs = listOf(log) + it.callLogs) }
+        broadcastSignalTo(
+            contact.id,
+            CallSignal(type = "decline", senderId = SupabaseRepository.ME_ID, senderName = SupabaseRepository.ME_NAME, isVideo = true),
+        )
         showToast("Call declined")
+    }
+
+    private fun handleSignal(signal: CallSignal) {
+        when (signal.type) {
+            "offer" -> {
+                if (_uiState.value.activeCall == null && _uiState.value.incomingCall == null) {
+                    val contact = _uiState.value.contacts.find { it.id == signal.senderId }
+                        ?: Contact(
+                            id = signal.senderId,
+                            name = signal.senderName.ifBlank { "Unknown" },
+                            avatar = signal.senderAvatar,
+                            phone = "",
+                            status = "online",
+                            isOnline = true,
+                        )
+                    _uiState.update { it.copy(incomingCall = contact) }
+                }
+            }
+            "accept" -> showToast("Call connected")
+            "decline" -> {
+                _uiState.update { it.copy(activeCall = null) }
+                showToast("Call declined")
+            }
+            "end" -> {
+                _uiState.update { it.copy(activeCall = null) }
+                showToast("Call ended")
+            }
+        }
+    }
+
+    private fun broadcastSignalTo(receiverId: String, signal: CallSignal) {
+        val repo = supabaseRepo ?: return
+        if (!repo.isConfigured) return
+        viewModelScope.launch {
+            runCatching { repo.broadcastSignal(receiverId, signal) }
+        }
     }
 
     // ---------- Settings ----------
@@ -183,6 +354,14 @@ class CallingViewModel : ViewModel() {
 
     fun clearToast() {
         _uiState.update { it.copy(toastMessage = null) }
+    }
+
+    private fun parseDurationSeconds(label: String): Int {
+        val parts = label.split(":")
+        if (parts.size != 2) return 0
+        val minutes = parts[0].toIntOrNull() ?: 0
+        val seconds = parts[1].toIntOrNull() ?: 0
+        return minutes * 60 + seconds
     }
 
     private fun newId(): String = System.nanoTime().toString()

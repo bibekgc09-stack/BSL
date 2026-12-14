@@ -46,10 +46,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bibekgc09stack.socialshop.data.SupabaseRepository
 import com.bibekgc09stack.socialshop.ui.CallingViewModel
 import com.bibekgc09stack.socialshop.ui.screens.CallScreen
 import com.bibekgc09stack.socialshop.ui.screens.CallsListScreen
@@ -70,6 +72,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val viewModel: CallingViewModel = viewModel()
             val uiState by viewModel.uiState.collectAsState()
+
+            // Supabase: keys configured hon to live data/realtime, warna demo mode
+            val appContext = LocalContext.current.applicationContext
+            val supabaseRepository = remember { SupabaseRepository(appContext) }
+            LaunchedEffect(supabaseRepository) {
+                viewModel.bindSupabase(supabaseRepository)
+            }
+
             SocialShopTheme(dark = uiState.settings.darkMode) {
                 var showSplash by remember { mutableStateOf(true) }
                 LaunchedEffect(Unit) {

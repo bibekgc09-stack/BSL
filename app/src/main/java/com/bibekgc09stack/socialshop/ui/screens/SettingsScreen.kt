@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
+import com.bibekgc09stack.socialshop.BuildConfig
 import com.bibekgc09stack.socialshop.ui.CallingViewModel
 import com.bibekgc09stack.socialshop.ui.components.AppHeader
 import com.bibekgc09stack.socialshop.ui.components.bouncyClick
@@ -167,6 +168,39 @@ fun SettingsScreen(viewModel: CallingViewModel) {
                                 viewModel.updateSettings { it.copy(vibration = checked) }
                             },
                         )
+                    }
+                }
+            }
+
+            item {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFD9FDD3)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(text = "🗄️", fontSize = 18.sp)
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = "Supabase backend", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = InkText)
+                            Text(
+                                text = if (BuildConfig.SUPABASE_CONFIGURED) "Connected — live data mode" else "Demo mode — add keys in local.properties",
+                                fontSize = 12.sp,
+                                color = if (BuildConfig.SUPABASE_CONFIGURED) SuccessGreen else TextGrey,
+                            )
+                        }
                     }
                 }
             }
