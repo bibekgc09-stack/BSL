@@ -46,12 +46,17 @@ import androidx.compose.ui.unit.dp
 import com.bibekgc09stack.socialshop.data.MockData
 import com.bibekgc09stack.socialshop.ui.AppState
 import com.bibekgc09stack.socialshop.ui.Tab
+import com.bibekgc09stack.socialshop.ui.screens.AddressesScreen
 import com.bibekgc09stack.socialshop.ui.screens.CartScreen
+import com.bibekgc09stack.socialshop.ui.screens.CheckoutScreen
 import com.bibekgc09stack.socialshop.ui.screens.HomeScreen
+import com.bibekgc09stack.socialshop.ui.screens.OrderSuccessScreen
+import com.bibekgc09stack.socialshop.ui.screens.OrdersScreen
 import com.bibekgc09stack.socialshop.ui.screens.ProductDetailScreen
 import com.bibekgc09stack.socialshop.ui.screens.ProfileScreen
 import com.bibekgc09stack.socialshop.ui.screens.ShopScreen
 import com.bibekgc09stack.socialshop.ui.screens.SplashScreen
+import com.bibekgc09stack.socialshop.ui.screens.WishlistScreen
 import com.bibekgc09stack.socialshop.ui.theme.PrimaryBlue
 import com.bibekgc09stack.socialshop.ui.theme.SocialShopTheme
 import com.bibekgc09stack.socialshop.ui.theme.TextGrey
@@ -103,15 +108,34 @@ fun SocialShopApp() {
     )
 
     val selected = state.selectedProduct
+    val overlayKey: String? = when {
+        selected != null -> "detail:${selected.id}"
+        state.showCheckout -> "checkout"
+        state.showSuccess -> "success"
+        state.showWishlist -> "wishlist"
+        state.showOrders -> "orders"
+        state.showAddresses -> "addresses"
+        else -> null
+    }
 
-    BackHandler(enabled = selected != null) {
-        state.selectedProduct = null
+    BackHandler(enabled = overlayKey != null) {
+        when (overlayKey) {
+            "checkout" -> state.showCheckout = false
+            "success" -> {
+                state.showSuccess = false
+                state.tab = Tab.HOME
+            }
+            "wishlist" -> state.showWishlist = false
+            "orders" -> state.showOrders = false
+            "addresses" -> state.showAddresses = false
+            else -> state.selectedProduct = null
+        }
     }
 
     Scaffold(
         bottomBar = {
             AnimatedVisibility(
-                visible = selected == null,
+                visible = overlayKey == null,
                 enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
                 exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
             ) {
@@ -170,7 +194,7 @@ fun SocialShopApp() {
     ) { paddingValues ->
         Box(modifier = Modifier.padding(paddingValues)) {
             AnimatedContent(
-                targetState = selected?.id,
+                targetState = overlayKey,
                 transitionSpec = {
                     (fadeIn(animationSpec = tween(260)) +
                         scaleIn(initialScale = 0.94f, animationSpec = tween(260)) +
@@ -178,28 +202,44 @@ fun SocialShopApp() {
                         (fadeOut(animationSpec = tween(180)) +
                             scaleOut(targetScale = 0.97f, animationSpec = tween(180)))
                 },
-                label = "detail-transition",
-            ) { targetId ->
-                val product = targetId?.let { MockData.productById(it) }
-                if (product != null) {
-                    ProductDetailScreen(state = state, product = product)
-                } else {
-                    AnimatedContent(
-                        targetState = state.tab,
-                        transitionSpec = {
-                            fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(220))
-                        },
-                        label = "tab-transition",
-                    ) { currentTab ->
-                        when (currentTab) {
-                            Tab.HOME -> HomeScreen(state)
-                            Tab.SHOP -> ShopScreen(state)
-                            Tab.CART -> CartScreen(state)
-                            Tab.PROFILE -> ProfileScreen(state)
+                label = "overlay-transition",
+            ) { key ->
+                when {
+                    key?.startsWith("detail") == true -> {
+                        val productId = key.substringAfter(":")
+                        val product = MockData.productById(productId)
+                        if (product != null) {
+                            ProductDetailScreen(state = state, product = product)
+                        } else {
+                            TabsContent(state)
                         }
                     }
+                    key == "checkout" -> CheckoutScreen(state)
+                    key == "success" -> OrderSuccessScreen(state)
+                    key == "wishlist" -> WishlistScreen(state)
+                    key == "orders" -> OrdersScreen(state)
+                    key == "addresses" -> AddressesScreen(state)
+                    else -> TabsContent(state)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TabsContent(state: AppState) {
+    AnimatedContent(
+        targetState = state.tab,
+        transitionSpec = {
+            fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(220))
+        },
+        label = "tab-transition",
+    ) { currentTab ->
+        when (currentTab) {
+            Tab.HOME -> HomeScreen(state)
+            Tab.SHOP -> ShopScreen(state)
+            Tab.CART -> CartScreen(state)
+            Tab.PROFILE -> ProfileScreen(state)
         }
     }
 }
