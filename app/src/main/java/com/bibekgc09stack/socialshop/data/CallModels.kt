@@ -34,6 +34,8 @@ data class ActiveCall(
     val isCameraOff: Boolean = false,
     val isSpeakerOn: Boolean = false,
     val isScreenSharing: Boolean = false,
+    val roomId: String = "",
+    val isCaller: Boolean = false,
 )
 
 data class CallSettings(
