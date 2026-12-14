@@ -147,21 +147,26 @@ class WebRtcCallEngine(
     }
 
     private fun createLocalMedia() {
-        audioSource = factory.createAudioSource(MediaConstraints())
-        localAudio = factory.createAudioTrack("bsl-audio", audioSource)
-        peer?.addTrack(localAudio, listOf("bsl-stream"))
+        val audio = factory.createAudioSource(MediaConstraints())
+        audioSource = audio
+        val audioTrack = factory.createAudioTrack("bsl-audio", audio)
+        localAudio = audioTrack
+        peer?.addTrack(audioTrack, listOf("bsl-stream"))
 
         val enumerator = Camera2Enumerator(appContext)
         val cameraName = enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
             ?: enumerator.deviceNames.firstOrNull()
         if (cameraName != null) {
             capturer = enumerator.createCapturer(cameraName, null)
-            videoSource = factory.createVideoSource(false)
-            textureHelper = SurfaceTextureHelper.create("BSL-Camera", egl.eglBaseContext)
-            capturer?.initialize(textureHelper, appContext, videoSource?.capturerObserver)
+            val source = factory.createVideoSource(false)
+            videoSource = source
+            val helper = SurfaceTextureHelper.create("BSL-Camera", egl.eglBaseContext)
+            textureHelper = helper
+            capturer?.initialize(helper, appContext, source.capturerObserver)
             capturer?.startCapture(1280, 720, 24)
-            localVideo = factory.createVideoTrack("bsl-video", videoSource)
-            peer?.addTrack(localVideo, listOf("bsl-stream"))
+            val videoTrack = factory.createVideoTrack("bsl-video", source)
+            localVideo = videoTrack
+            peer?.addTrack(videoTrack, listOf("bsl-stream"))
         }
     }
 
