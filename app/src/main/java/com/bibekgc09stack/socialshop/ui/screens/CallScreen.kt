@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
+import android.media.AudioManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
@@ -98,6 +99,17 @@ fun CallScreen(viewModel: CallingViewModel) {
     val contact = viewModel.contactById(call.contactId) ?: return
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    LaunchedEffect(call.isSpeakerOn) {
+        audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+        audioManager.isSpeakerphoneOn = call.isSpeakerOn
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            audioManager.isSpeakerphoneOn = false
+            audioManager.mode = AudioManager.MODE_NORMAL
+        }
+    }
 
     var seconds by remember(call.contactId) { mutableStateOf(0) }
     LaunchedEffect(call.contactId) {
@@ -168,8 +180,7 @@ fun CallScreen(viewModel: CallingViewModel) {
     }
     val screenShareLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            viewModel.setScreenSharing(true)
-            viewModel.showToast("Screen sharing started")
+            viewModel.showToast("Screen capture permission granted; live streaming is not connected yet")
         } else {
             viewModel.showToast("Screen share cancelled")
         }
@@ -215,9 +226,9 @@ fun CallScreen(viewModel: CallingViewModel) {
                             modifier = Modifier.size(64.dp),
                         )
                         Spacer(modifier = Modifier.height(16.dp))
-                        Text(text = "You are sharing your screen", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(text = "Screen-share permission granted", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(6.dp))
-                        Text(text = "${contact.name} can see your screen", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+                        Text(text = "Live screen streaming is not connected yet", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
                     }
                 }
             }
