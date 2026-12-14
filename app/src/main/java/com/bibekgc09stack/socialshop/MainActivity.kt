@@ -12,53 +12,53 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.bibekgc09stack.socialshop.data.MockData
-import com.bibekgc09stack.socialshop.ui.AppState
-import com.bibekgc09stack.socialshop.ui.Tab
-import com.bibekgc09stack.socialshop.ui.screens.AddressesScreen
-import com.bibekgc09stack.socialshop.ui.screens.CartScreen
-import com.bibekgc09stack.socialshop.ui.screens.CheckoutScreen
-import com.bibekgc09stack.socialshop.ui.screens.HomeScreen
-import com.bibekgc09stack.socialshop.ui.screens.OrderSuccessScreen
-import com.bibekgc09stack.socialshop.ui.screens.OrdersScreen
-import com.bibekgc09stack.socialshop.ui.screens.ProductDetailScreen
-import com.bibekgc09stack.socialshop.ui.screens.ProfileScreen
-import com.bibekgc09stack.socialshop.ui.screens.ShopScreen
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bibekgc09stack.socialshop.ui.CallingViewModel
+import com.bibekgc09stack.socialshop.ui.screens.CallScreen
+import com.bibekgc09stack.socialshop.ui.screens.CallsListScreen
+import com.bibekgc09stack.socialshop.ui.screens.ChatScreen
+import com.bibekgc09stack.socialshop.ui.screens.ChatsListScreen
+import com.bibekgc09stack.socialshop.ui.screens.ContactsScreen
+import com.bibekgc09stack.socialshop.ui.screens.IncomingCallScreen
+import com.bibekgc09stack.socialshop.ui.screens.SettingsScreen
 import com.bibekgc09stack.socialshop.ui.screens.SplashScreen
-import com.bibekgc09stack.socialshop.ui.screens.VideosScreen
-import com.bibekgc09stack.socialshop.ui.screens.WishlistScreen
 import com.bibekgc09stack.socialshop.ui.theme.PrimaryBlue
 import com.bibekgc09stack.socialshop.ui.theme.SocialShopTheme
 import com.bibekgc09stack.socialshop.ui.theme.TextGrey
@@ -68,7 +68,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            SocialShopTheme {
+            val viewModel: CallingViewModel = viewModel()
+            val uiState by viewModel.uiState.collectAsState()
+            SocialShopTheme(dark = uiState.settings.darkMode) {
                 var showSplash by remember { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
                     delay(1900)
@@ -84,7 +86,7 @@ class MainActivity : ComponentActivity() {
                     if (splash) {
                         SplashScreen()
                     } else {
-                        SocialShopApp()
+                        CallingApp(viewModel)
                     }
                 }
             }
@@ -93,157 +95,150 @@ class MainActivity : ComponentActivity() {
 }
 
 private data class TabItem(
-    val tab: Tab,
     val label: String,
     val icon: ImageVector,
 )
 
 @Composable
-fun SocialShopApp() {
-    val state = remember { AppState() }
+fun CallingApp(viewModel: CallingViewModel) {
+    val uiState by viewModel.uiState.collectAsState()
+    var tabIndex by remember { mutableStateOf(0) }
+    var openChatId by remember { mutableStateOf<String?>(null) }
 
-    val tabs = listOf(
-        TabItem(Tab.HOME, "Home", Icons.Filled.Home),
-        TabItem(Tab.SHOP, "Explore", Icons.Filled.Search),
-        TabItem(Tab.VIDEOS, "Video", Icons.Filled.PlayArrow),
-        TabItem(Tab.CART, "Cart", Icons.Filled.ShoppingCart),
-        TabItem(Tab.PROFILE, "Profile", Icons.Filled.Person),
-    )
-
-    val selected = state.selectedProduct
-    val overlayKey: String? = when {
-        selected != null -> "detail:${selected.id}"
-        state.showCheckout -> "checkout"
-        state.showSuccess -> "success"
-        state.showWishlist -> "wishlist"
-        state.showOrders -> "orders"
-        state.showAddresses -> "addresses"
-        else -> null
+    // App khulne ke 6 second baad demo incoming call aati hai (ek baar)
+    LaunchedEffect(Unit) {
+        delay(6000)
+        viewModel.simulateIncoming()
     }
 
-    BackHandler(enabled = overlayKey != null) {
-        when (overlayKey) {
-            "checkout" -> state.showCheckout = false
-            "success" -> {
-                state.showSuccess = false
-                state.tab = Tab.HOME
-            }
-            "wishlist" -> state.showWishlist = false
-            "orders" -> state.showOrders = false
-            "addresses" -> state.showAddresses = false
-            else -> state.selectedProduct = null
+    BackHandler(
+        enabled = uiState.activeCall != null || uiState.incomingCall != null || openChatId != null,
+    ) {
+        when {
+            openChatId != null -> openChatId = null
+            uiState.incomingCall != null -> viewModel.declineIncoming()
+            else -> Unit // call chal rahi hai — back se band nahi hogi, End button dabao
         }
     }
 
-    Scaffold(
-        bottomBar = {
-            AnimatedVisibility(
-                visible = overlayKey == null,
-                enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
-                exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
-            ) {
-                NavigationBar(
-                    containerColor = Color.White,
-                    tonalElevation = 8.dp,
-                ) {
-                    tabs.forEach { item ->
-                        NavigationBarItem(
-                            selected = state.tab == item.tab,
-                            onClick = { state.tab = item.tab },
-                            icon = {
-                                if (item.tab == Tab.CART && state.cartItemCount() > 0) {
-                                    BadgedBox(
-                                        badge = {
-                                            Badge {
-                                                Text(
-                                                    text = state.cartItemCount().toString(),
-                                                    modifier = Modifier.animateContentSize(
-                                                        spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium)
-                                                    ),
-                                                )
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        when {
+            uiState.activeCall != null -> CallScreen(viewModel)
+            uiState.incomingCall != null -> IncomingCallScreen(viewModel, uiState.incomingCall!!)
+            openChatId != null -> ChatScreen(viewModel, openChatId!!) { openChatId = null }
+            else -> {
+                val tabs = listOf(
+                    TabItem("Calls", Icons.Filled.Call),
+                    TabItem("Contacts", Icons.Filled.Person),
+                    TabItem("Chats", Icons.Filled.ChatBubble),
+                    TabItem("Settings", Icons.Filled.Settings),
+                )
+                val missedCount = uiState.callLogs.count { it.direction == "Missed" }
+                Scaffold(
+                    bottomBar = {
+                        NavigationBar(
+                            containerColor = Color.White,
+                            tonalElevation = 8.dp,
+                        ) {
+                            tabs.forEachIndexed { index, item ->
+                                NavigationBarItem(
+                                    selected = tabIndex == index,
+                                    onClick = { tabIndex = index },
+                                    icon = {
+                                        if (index == 0 && missedCount > 0) {
+                                            BadgedBox(
+                                                badge = {
+                                                    Badge {
+                                                        Text(
+                                                            text = missedCount.toString(),
+                                                            modifier = Modifier.animateContentSize(
+                                                                spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium)
+                                                            ),
+                                                        )
+                                                    }
+                                                },
+                                            ) {
+                                                Icon(imageVector = item.icon, contentDescription = item.label)
                                             }
-                                        },
-                                    ) {
-                                        Icon(
-                                            imageVector = item.icon,
-                                            contentDescription = item.label,
+                                        } else {
+                                            Icon(imageVector = item.icon, contentDescription = item.label)
+                                        }
+                                    },
+                                    label = {
+                                        Text(
+                                            text = item.label,
+                                            fontWeight = if (tabIndex == index) FontWeight.Bold else FontWeight.Normal,
                                         )
-                                    }
-                                } else {
-                                    Icon(
-                                        imageVector = item.icon,
-                                        contentDescription = item.label,
-                                    )
-                                }
-                            },
-                            label = {
-                                Text(
-                                    text = item.label,
-                                    fontWeight = if (state.tab == item.tab) FontWeight.Bold else FontWeight.Normal,
+                                    },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = Color.White,
+                                        selectedTextColor = PrimaryBlue,
+                                        indicatorColor = PrimaryBlue,
+                                        unselectedIconColor = TextGrey,
+                                        unselectedTextColor = TextGrey,
+                                    ),
                                 )
+                            }
+                        }
+                    },
+                ) { paddingValues ->
+                    Box(modifier = Modifier.padding(paddingValues)) {
+                        AnimatedContent(
+                            targetState = tabIndex,
+                            transitionSpec = {
+                                fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(220))
                             },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Color.White,
-                                selectedTextColor = PrimaryBlue,
-                                indicatorColor = PrimaryBlue,
-                                unselectedIconColor = TextGrey,
-                                unselectedTextColor = TextGrey,
-                            ),
-                        )
-                    }
-                }
-            }
-        },
-    ) { paddingValues ->
-        Box(modifier = Modifier.padding(paddingValues)) {
-            AnimatedContent(
-                targetState = overlayKey,
-                transitionSpec = {
-                    (fadeIn(animationSpec = tween(260)) +
-                        scaleIn(initialScale = 0.94f, animationSpec = tween(260)) +
-                        slideInVertically(animationSpec = tween(260)) { it / 10 }) togetherWith
-                        (fadeOut(animationSpec = tween(180)) +
-                            scaleOut(targetScale = 0.97f, animationSpec = tween(180)))
-                },
-                label = "overlay-transition",
-            ) { key ->
-                when {
-                    key?.startsWith("detail") == true -> {
-                        val productId = key.substringAfter(":")
-                        val product = MockData.productById(productId)
-                        if (product != null) {
-                            ProductDetailScreen(state = state, product = product)
-                        } else {
-                            TabsContent(state)
+                            label = "call-tab-transition",
+                        ) { currentTab ->
+                            when (currentTab) {
+                                0 -> CallsListScreen(viewModel) { openChatId = it }
+                                1 -> ContactsScreen(viewModel) { openChatId = it }
+                                2 -> ChatsListScreen(viewModel) { openChatId = it }
+                                else -> SettingsScreen(viewModel)
+                            }
                         }
                     }
-                    key == "checkout" -> CheckoutScreen(state)
-                    key == "success" -> OrderSuccessScreen(state)
-                    key == "wishlist" -> WishlistScreen(state)
-                    key == "orders" -> OrdersScreen(state)
-                    key == "addresses" -> AddressesScreen(state)
-                    else -> TabsContent(state)
                 }
             }
         }
-    }
-}
 
-@Composable
-private fun TabsContent(state: AppState) {
-    AnimatedContent(
-        targetState = state.tab,
-        transitionSpec = {
-            fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(220))
-        },
-        label = "tab-transition",
-    ) { currentTab ->
-        when (currentTab) {
-            Tab.HOME -> HomeScreen(state)
-            Tab.SHOP -> ShopScreen(state)
-            Tab.VIDEOS -> VideosScreen(state)
-            Tab.CART -> CartScreen(state)
-            Tab.PROFILE -> ProfileScreen(state)
+        // Toast — neeche gol pill, 2.6 second me khud gayab
+        LaunchedEffect(uiState.toastId) {
+            if (uiState.toastMessage != null) {
+                delay(2600)
+                viewModel.clearToast()
+            }
+        }
+        AnimatedVisibility(
+            visible = uiState.toastMessage != null,
+            enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
+            exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(
+                    start = 24.dp,
+                    end = 24.dp,
+                    bottom = if (uiState.activeCall != null) 190.dp else 92.dp,
+                ),
+        ) {
+            Surface(
+                color = Color(0xFF111B21),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(50.dp),
+                shadowElevation = 6.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = uiState.toastMessage ?: "",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                )
+            }
         }
     }
 }
