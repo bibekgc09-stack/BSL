@@ -18,6 +18,7 @@ import org.webrtc.SessionDescription
 import org.webrtc.SurfaceTextureHelper
 import org.webrtc.VideoSource
 import org.webrtc.VideoTrack
+import org.webrtc.SurfaceViewRenderer
 
 /**
  * Native 1:1 WebRTC media engine. Pair with CloudflareSignalingClient.
@@ -38,6 +39,9 @@ class WebRtcCallEngine(
     private var videoSource: VideoSource? = null
     private var audioSource: AudioSource? = null
     private var localVideo: VideoTrack? = null
+    private var remoteVideo: VideoTrack? = null
+    private var localRenderer: SurfaceViewRenderer? = null
+    private var remoteRenderer: SurfaceViewRenderer? = null
     private var localAudio: AudioTrack? = null
     private var offerStarted = false
     private var closed = false
@@ -87,6 +91,20 @@ class WebRtcCallEngine(
         }
     }
 
+    fun attachLocalRenderer(renderer: SurfaceViewRenderer) {
+        localRenderer = renderer
+        renderer.init(egl.eglBaseContext, null)
+        renderer.setMirror(true)
+        localVideo?.addSink(renderer)
+    }
+
+    fun attachRemoteRenderer(renderer: SurfaceViewRenderer) {
+        remoteRenderer = renderer
+        renderer.init(egl.eglBaseContext, null)
+        renderer.setMirror(false)
+        remoteVideo?.addSink(renderer)
+    }
+
     fun setMicrophoneEnabled(enabled: Boolean) { localAudio?.setEnabled(enabled) }
     fun setCameraEnabled(enabled: Boolean) { localVideo?.setEnabled(enabled) }
     fun switchCamera() { capturer?.switchCamera(null) }
@@ -119,7 +137,12 @@ class WebRtcCallEngine(
             override fun onRemoveStream(stream: org.webrtc.MediaStream) = Unit
             override fun onDataChannel(channel: org.webrtc.DataChannel) = Unit
             override fun onRenegotiationNeeded() = Unit
-            override fun onAddTrack(receiver: org.webrtc.RtpReceiver, streams: Array<out org.webrtc.MediaStream>) = Unit
+            override fun onAddTrack(receiver: org.webrtc.RtpReceiver, streams: Array<out org.webrtc.MediaStream>) {
+                (receiver.track() as? VideoTrack)?.let { track ->
+                    remoteVideo = track
+                    remoteRenderer?.let(track::addSink)
+                }
+            }
         })
     }
 
@@ -186,6 +209,10 @@ class WebRtcCallEngine(
         runCatching { capturer?.stopCapture() }
         capturer?.dispose()
         textureHelper?.dispose()
+        localVideo?.let { track -> localRenderer?.let(track::removeSink) }
+        remoteVideo?.let { track -> remoteRenderer?.let(track::removeSink) }
+        localRenderer?.release()
+        remoteRenderer?.release()
         localVideo?.dispose()
         localAudio?.dispose()
         videoSource?.dispose()
