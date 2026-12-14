@@ -84,7 +84,7 @@ class WebRtcCallEngine(
             }
             "ice-candidate" -> {
                 val candidate = IceCandidate(
-                    message.optString("sdpMid").ifBlank { null },
+                    message.optString("sdpMid").takeIf { it.isNotBlank() },
                     message.optInt("sdpMLineIndex"),
                     message.optString("candidate"),
                 )
