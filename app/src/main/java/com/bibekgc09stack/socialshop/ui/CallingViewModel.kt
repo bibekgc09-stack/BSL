@@ -269,7 +269,7 @@ class CallingViewModel : ViewModel() {
         val contact = _uiState.value.contacts.firstOrNull { it.id == "c2" }
             ?: _uiState.value.contacts.firstOrNull()
             ?: return
-        _uiState.update { it.copy(incomingCall = contact, incomingRoomId = signal.roomId) }
+        _uiState.update { it.copy(incomingCall = contact) }
     }
 
     fun acceptIncoming() {
@@ -318,7 +318,7 @@ class CallingViewModel : ViewModel() {
                             status = "online",
                             isOnline = true,
                         )
-                    _uiState.update { it.copy(incomingCall = contact) }
+                    _uiState.update { it.copy(incomingCall = contact, incomingRoomId = signal.roomId) }
                 }
             }
             "accept" -> showToast("Call connected")
