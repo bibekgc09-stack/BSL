@@ -106,7 +106,7 @@ fun CartScreen(state: AppState) {
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Kuch achha sa add karo! Products explore karo",
+                    text = "Add something you love and it will show up here.",
                     color = TextGrey,
                     fontSize = 14.sp,
                 )

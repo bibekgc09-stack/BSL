@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -154,7 +153,7 @@ fun ProductsGrid(state: AppState, modifier: Modifier = Modifier) {
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Search ya category change karke dekho",
+                text = "Try a different search, category or filter.",
                 fontSize = 14.sp,
                 color = TextGrey,
                 textAlign = TextAlign.Center,
@@ -167,7 +166,7 @@ fun ProductsGrid(state: AppState, modifier: Modifier = Modifier) {
                 modifier = Modifier.bouncyClick { state.clearFilters() },
             ) {
                 Text(
-                    text = "Clear filters",
+                    text = "Clear all filters",
                     color = Color.White,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
@@ -181,7 +180,7 @@ fun ProductsGrid(state: AppState, modifier: Modifier = Modifier) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
