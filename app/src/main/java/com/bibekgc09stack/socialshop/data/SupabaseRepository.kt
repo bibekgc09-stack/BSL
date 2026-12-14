@@ -3,10 +3,10 @@ package com.bibekgc09stack.socialshop.data
 import android.content.Context
 import android.net.Uri
 import com.bibekgc09stack.socialshop.BuildConfig
-import io.github.jan-tennert.supabase.createSupabaseClient
-import io.github.jan-tennert.supabase.postgrest.Postgrest
-import io.github.jan-tennert.supabase.realtime.Realtime
-import io.github.jan-tennert.supabase.storage.Storage
+import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.realtime.Realtime
+import io.github.jan.supabase.storage.Storage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
