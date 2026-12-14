@@ -86,6 +86,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0") // Cloudflare WebSocket signaling
 
     // Supabase KT 3.9: database (PostgREST) + realtime broadcast + storage (photo/video)
     // Artifact names me -kt suffix lagta hai (postgrest-kt, realtime-kt, storage-kt)
