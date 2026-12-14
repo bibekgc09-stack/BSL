@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,8 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.Animatable
-import com.bibekgc09stack.socialshop.ui.theme.GradientPrimary
 import androidx.compose.material3.Text
+import com.bibekgc09stack.socialshop.ui.theme.GradientPrimary
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -107,18 +109,18 @@ fun SplashScreen() {
                     .background(Color.White),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = "🛍️", fontSize = 54.sp)
+                Text(text = "📞", fontSize = 54.sp)
             }
             Spacer(modifier = Modifier.height(24.dp))
             Text(
-                text = "SocialShop",
+                text = "VideoCall",
                 color = Color.White,
                 fontSize = 34.sp,
                 fontWeight = FontWeight.ExtraBold,
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Online Shopping + Social Follow",
+                text = "Video • Voice • Chat • Share",
                 color = Color.White.copy(alpha = 0.85f),
                 fontSize = 15.sp,
             )
