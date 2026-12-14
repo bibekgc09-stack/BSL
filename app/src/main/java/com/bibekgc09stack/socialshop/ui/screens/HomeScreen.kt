@@ -4,10 +4,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -45,19 +47,24 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,10 +79,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.bibekgc09stack.socialshop.data.MockData
 import com.bibekgc09stack.socialshop.data.Product
 import com.bibekgc09stack.socialshop.ui.AppState
+import com.bibekgc09stack.socialshop.ui.HomeViewModel
+import com.bibekgc09stack.socialshop.ui.QuickFilter
 import com.bibekgc09stack.socialshop.ui.Tab
 import com.bibekgc09stack.socialshop.ui.components.EntranceBox
 import com.bibekgc09stack.socialshop.ui.components.GradientAvatar
@@ -119,22 +129,46 @@ private val BANNERS = listOf(
     BannerItem("Sports Zone", "Starting at just ₹149", "👟", "Sports", listOf(Color(0xFF16A34A), Color(0xFF0EA5E9))),
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(state: AppState) {
-    val searching = state.searchQuery.isNotBlank()
-    val filtered = remember(state.searchQuery, state.selectedCategory, state.shopFilterId) {
-        state.filteredProducts()
+    // Feed state ViewModel + StateFlow se aata hai (refresh, quick filter, final list)
+    val homeViewModel: HomeViewModel = viewModel()
+    val uiState by homeViewModel.uiState.collectAsState()
+
+    // Shared filters (search/category/shop) badalte hi feed dobara banao — background thread par
+    LaunchedEffect(state.searchQuery, state.selectedCategory, state.shopFilterId) {
+        homeViewModel.applyFilters(state)
     }
+
+    val searching = state.searchQuery.isNotBlank()
+    val filtered = uiState.products
     val pagerState = rememberPagerState(pageCount = { BANNERS.size })
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val showTopFab by remember { derivedStateOf { listState.firstVisibleItemIndex > 2 } }
+
+    // Promo block scroll par collapse hoga — hysteresis ke saath taaki boundary par flicker na ho:
+    // 220px se zyada scroll = collapse, 60px se kam = wapas expand.
+    var promoCollapsed by remember { mutableStateOf(false) }
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        }.collect { (index, offset) ->
+            promoCollapsed = when {
+                index > 0 || offset > 220 -> true
+                index == 0 && offset < 60 -> false
+                else -> promoCollapsed
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(LightGreyBg),
     ) {
+        // ---- Fixed header: location + actions + search (hamesha visible) ----
         Surface(
             color = Color.White,
             shadowElevation = 2.dp,
@@ -251,71 +285,93 @@ fun HomeScreen(state: AppState) {
             }
         }
 
+        // ---- Quick-action chips: hamesha visible, feed turant filter karte hain ----
+        QuickChipsRow(
+            selected = uiState.quickFilter,
+            onSelect = { filter -> homeViewModel.selectQuickFilter(filter, state) },
+        )
+
+        // ---- Collapsible promo block: scroll upar = smooth shrink, neeche = wapas expand ----
+        AnimatedVisibility(
+            visible = !promoCollapsed && !searching,
+            enter = expandVertically(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)) + fadeIn(),
+            exit = shrinkVertically(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)) + fadeOut(),
+        ) {
+            Column {
+                CategoriesSection(state)
+                BannerSection(pagerState) { category -> state.selectedCategory = category }
+            }
+        }
+
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            LazyColumn(
-                state = listState,
+            PullToRefreshBox(
+                isRefreshing = uiState.isRefreshing,
+                onRefresh = { homeViewModel.refresh(state) },
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 16.dp),
             ) {
-                if (!searching) {
-                    item { CategoriesSection(state) }
-                    item { BannerSection(pagerState) { category -> state.selectedCategory = category } }
-                    item { FlashSaleSection(state) }
-                    item { StoriesSection(state) }
-                    item {
-                        Column(
-                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp),
-                        ) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 16.dp),
+                ) {
+                    if (!searching) {
+                        item { FlashSaleSection(state) }
+                        item { StoriesSection(state) }
+                        item {
+                            Column(
+                                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp),
+                            ) {
+                                Text(
+                                    text = "Recommended for you",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = InkText,
+                                )
+                                Text(
+                                    text = "Handpicked from shops you follow and love",
+                                    fontSize = 13.sp,
+                                    color = TextGrey,
+                                )
+                            }
+                        }
+                    } else {
+                        item {
                             Text(
-                                text = "Recommended for you",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                text = "Results for \"${state.searchQuery}\"",
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
                                 color = InkText,
-                            )
-                            Text(
-                                text = "Handpicked from shops you follow and love",
-                                fontSize = 13.sp,
-                                color = TextGrey,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
                             )
                         }
                     }
-                } else {
-                    item {
-                        Text(
-                            text = "Results for \"${state.searchQuery}\"",
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = InkText,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-                        )
-                    }
-                }
 
-                if (filtered.isEmpty()) {
-                    item { EmptyResults(state) }
-                } else {
-                    val rows = filtered.chunked(2)
-                    itemsIndexed(rows, key = { _, row -> row.first().id }) { rowIndex, rowProducts ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            rowProducts.forEachIndexed { colIndex, product ->
-                                EntranceBox(
-                                    index = rowIndex * 2 + colIndex,
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    ProductCard(
-                                        product = product,
-                                        state = state,
-                                        onClick = { state.selectedProduct = product },
-                                    )
+                    if (filtered.isEmpty()) {
+                        item { EmptyResults(state) }
+                    } else {
+                        val rows = filtered.chunked(2)
+                        itemsIndexed(rows, key = { _, row -> row.first().id }) { rowIndex, rowProducts ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                rowProducts.forEachIndexed { colIndex, product ->
+                                    EntranceBox(
+                                        index = rowIndex * 2 + colIndex,
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        ProductCard(
+                                            product = product,
+                                            state = state,
+                                            onClick = { state.selectedProduct = product },
+                                        )
+                                    }
                                 }
-                            }
-                            if (rowProducts.size == 1) {
-                                Spacer(modifier = Modifier.weight(1f))
+                                if (rowProducts.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
                             }
                         }
                     }
@@ -342,6 +398,34 @@ fun HomeScreen(state: AppState) {
                         contentDescription = "Back to top",
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickChipsRow(selected: QuickFilter, onSelect: (QuickFilter) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+    ) {
+        items(QuickFilter.entries) { filter ->
+            val isSelected = selected == filter
+            Surface(
+                color = if (isSelected) PrimaryBlue else Color.White,
+                shape = RoundedCornerShape(50.dp),
+                shadowElevation = if (isSelected) 3.dp else 1.dp,
+                border = if (isSelected) null else androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E7EB)),
+                modifier = Modifier.bouncyClick { onSelect(filter) },
+            ) {
+                Text(
+                    text = filter.label,
+                    color = if (isSelected) Color.White else InkText,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
             }
         }
     }
