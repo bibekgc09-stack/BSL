@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -8,7 +9,7 @@ plugins {
 
 // Supabase config: pehle -P gradle property (CI secrets), warna local.properties file.
 // Dono blank hon to app demo mode me chalti hai (koi crash nahi).
-val localProps = java.util.Properties().apply {
+val localProps = Properties().apply {
     val propsFile = rootProject.file("local.properties")
     if (propsFile.exists()) propsFile.inputStream().use { load(it) }
 }
