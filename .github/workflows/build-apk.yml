@@ -43,7 +43,10 @@ jobs:
           gradle-version: "9.3.1"
 
       - name: Build Release APK
-        run: gradle assembleRelease --no-daemon --stacktrace
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: gradle assembleRelease --no-daemon --stacktrace -PSUPABASE_URL="$SUPABASE_URL" -PSUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
 
       - name: Verify APK
         run: |

@@ -1,0 +1,68 @@
+VideoCall app me Supabase lagane ke steps (Hindi-English mix)
+==============================================================
+
+App bina Supabase keys ke bhi chalti hai (demo mode — saara data phone ke andar).
+Asal dusre phone se chat/call-signaling ke liye neeche wale steps karo.
+
+STEP 1 — Supabase project banao
+-------------------------------
+1. https://supabase.com par account banao (free plan kaafi hai).
+2. "New project" banao, koi bhi naam rakho (jaise "videocall-app").
+3. Project banne ke 1-2 minute wait karo.
+
+STEP 2 — Database schema run karo
+----------------------------------
+1. Supabase dashboard me left menu se "SQL Editor" kholo.
+2. Repo ki file `supabase/schema.sql` ka poora content copy karke
+   SQL Editor me paste karo aur "Run" dabao.
+   Isse profiles, messages, call_logs tables + demo users + chat-media
+   storage bucket ban jayenge.
+
+STEP 3 — Keys lo
+----------------
+1. Dashboard me Settings (gear icon) > API par jao.
+2. "Project URL" copy karo (https://xxxx.supabase.co jaisa hoga).
+3. "anon public" key copy karo (lambi wali key).
+
+STEP 4 — App me keys daalo (ek tareeka chuno)
+---------------------------------------------
+Tareeka A — Apne computer par local build ke liye:
+  Project root me `local.properties` file banao (ye git me nahi jayegi):
+
+    SUPABASE_URL=https://your-project.supabase.co
+    SUPABASE_ANON_KEY=your-anon-key-here
+
+  Phir APK banao:
+    .\gradlew.bat assembleRelease      (Windows)
+    ./gradlew assembleRelease          (Linux/Mac)
+
+Tareeka B — GitHub Actions se bana APK me keys auto lagane ke liye:
+  1. GitHub repo > Settings > Secrets and variables > Actions >
+     "New repository secret" se 2 secrets banao:
+       SUPABASE_URL        = https://your-project.supabase.co
+       SUPABASE_ANON_KEY   = your-anon-key-here
+  2. Repo me koi bhi push karo (ya Actions tab se workflow run karo).
+     Workflow keys APK me daal dega.
+
+STEP 5 — Do phones par test karo
+--------------------------------
+1. Dono phones me ek hi Supabase keys wala APK install karo.
+2. Dono me wahi demo profiles dikhengi (Priya, Rahul, Sneha...).
+3. Ek phone se dusre contact ko chat message bhejo —
+   dusre phone par Realtime se turant dikhega.
+4. Photo/video attach karke bhejo — Supabase Storage (chat-media
+   bucket) me upload hoga, dusre phone par public URL se dikhega.
+5. Call karo to signaling (offer/accept/decline/end) Supabase
+   Realtime broadcast se dusre phone tak jayega.
+
+Notes
+-----
+- Agar keys nahi daali hain to Settings screen me
+  "Supabase: Demo mode" dikhega aur app bilkul pehle jaisa chalega.
+- Keys daalte hi Settings me "Connected — live data mode" dikhega,
+  aur contacts/messages/call-logs database se aayenge.
+- Demo policies (RLS) anon access deti hain sirf demo ke liye.
+  Asal production me Supabase Auth + per-user policies lagani hongi.
+- Asal video stream (camera dusre phone pe dikhna) ke liye WebRTC +
+  STUN/TURN signaling is backend par jud sakti hai — Supabase Realtime
+  usi signaling channel ke roop me kaam karega.
