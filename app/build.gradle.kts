@@ -87,7 +87,10 @@ dependencies {
 
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0") // Cloudflare WebSocket signaling
-    implementation("io.github.webrtc-sdk:android:150.7871.10") // WebRTC audio/video engine
+    implementation("io.github.webrtc-sdk:android:150.7871.10") {
+        // Keep Kotlin stdlib aligned with the project Kotlin 2.2 compiler.
+        exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")
+    } // WebRTC audio/video engine
 
     // Supabase KT 3.9: database (PostgREST) + realtime broadcast + storage (photo/video)
     // Artifact names me -kt suffix lagta hai (postgrest-kt, realtime-kt, storage-kt)
