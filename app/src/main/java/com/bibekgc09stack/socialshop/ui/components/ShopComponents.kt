@@ -15,19 +15,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,27 +43,6 @@ import com.bibekgc09stack.socialshop.ui.theme.GradientPrimary
 import com.bibekgc09stack.socialshop.ui.theme.InkText
 import com.bibekgc09stack.socialshop.ui.theme.PrimaryBlue
 import com.bibekgc09stack.socialshop.ui.theme.TextGrey
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-
-/**
- * Image ke peeche halka background — load hote waqt blank flicker nahi aata.
- * requestSize param call-sites ke liye rakha hai (Coil khud layout size se decode karta hai).
- */
-@Composable
-fun SmoothImage(
-    url: String,
-    modifier: Modifier = Modifier,
-    contentScale: ContentScale = ContentScale.Crop,
-    requestSize: Int = 600,
-) {
-    AsyncImage(
-        model = url,
-        contentDescription = null,
-        contentScale = contentScale,
-        modifier = modifier.background(Color(0xFFEDEFF7)),
-    )
-}
 
 @Composable
 fun AvatarCircle(
@@ -72,12 +50,14 @@ fun AvatarCircle(
     sizeDp: Int,
     modifier: Modifier = Modifier,
 ) {
-    SmoothImage(
-        url = url,
+    AsyncImage(
+        model = url,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
         modifier = modifier
             .size(sizeDp.dp)
-            .clip(CircleShape),
-        requestSize = 200,
+            .clip(CircleShape)
+            .background(Color(0xFFEDEFF7)),
     )
 }
 
@@ -95,13 +75,14 @@ fun GradientAvatar(
             .padding(3.dp),
         contentAlignment = Alignment.Center,
     ) {
-        SmoothImage(
-            url = url,
+        AsyncImage(
+            model = url,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
                 .clip(CircleShape)
                 .background(Color.White),
-            requestSize = 200,
         )
     }
 }
@@ -135,92 +116,82 @@ fun CategoryChipsRow(state: AppState, modifier: Modifier = Modifier) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ProductsGrid(state: AppState, modifier: Modifier = Modifier) {
-    val products = state.filteredProducts()
-    val scope = rememberCoroutineScope()
+    val products = remember(state.searchQuery, state.selectedCategory, state.shopFilterId) {
+        state.filteredProducts()
+    }
 
-    PullToRefreshBox(
-        isRefreshing = state.isRefreshing,
-        onRefresh = {
-            scope.launch {
-                state.isRefreshing = true
-                delay(700)
-                state.isRefreshing = false
-            }
-        },
-        modifier = modifier,
-    ) {
-        if (products.isEmpty()) {
-            Column(
+    if (products.isEmpty()) {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+                    .size(88.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFE0E7FF)),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(88.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFE0E7FF)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Search,
-                        contentDescription = null,
-                        tint = PrimaryBlue,
-                        modifier = Modifier.size(40.dp),
-                    )
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = "No products found",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = InkText,
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = null,
+                    tint = PrimaryBlue,
+                    modifier = Modifier.size(40.dp),
                 )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Search ya category change karke dekho",
-                    fontSize = 14.sp,
-                    color = TextGrey,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-                Surface(
-                    color = PrimaryBlue,
-                    shape = RoundedCornerShape(50.dp),
-                    shadowElevation = 3.dp,
-                    modifier = Modifier.bouncyClick { state.clearFilters() },
-                ) {
-                    Text(
-                        text = "Clear filters",
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp),
-                    )
-                }
             }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = "No products found",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = InkText,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Search ya category change karke dekho",
+                fontSize = 14.sp,
+                color = TextGrey,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Surface(
+                color = PrimaryBlue,
+                shape = RoundedCornerShape(50.dp),
+                shadowElevation = 3.dp,
+                modifier = Modifier.bouncyClick { state.clearFilters() },
             ) {
-                itemsIndexed(products, key = { _, product -> product.id }) { index, product ->
-                    EntranceBox(index = index, modifier = Modifier.animateItem()) {
-                        ProductCard(
-                            product = product,
-                            state = state,
-                            onClick = { state.selectedProduct = product },
-                        )
-                    }
-                }
+                Text(
+                    text = "Clear filters",
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp),
+                )
+            }
+        }
+        return
+    }
+
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        itemsIndexed(products, key = { _, item -> item.id }) { index, product ->
+            EntranceBox(index = index, modifier = Modifier.animateItem()) {
+                ProductCard(
+                    product = product,
+                    state = state,
+                    onClick = { state.selectedProduct = product },
+                )
             }
         }
     }

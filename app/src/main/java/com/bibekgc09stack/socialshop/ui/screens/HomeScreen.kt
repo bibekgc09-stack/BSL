@@ -1,13 +1,13 @@
 package com.bibekgc09stack.socialshop.ui.screens
 
-import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -33,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
@@ -43,17 +45,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -63,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -70,6 +72,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.bibekgc09stack.socialshop.data.MockData
 import com.bibekgc09stack.socialshop.data.Product
 import com.bibekgc09stack.socialshop.ui.AppState
@@ -77,10 +80,8 @@ import com.bibekgc09stack.socialshop.ui.Tab
 import com.bibekgc09stack.socialshop.ui.components.EntranceBox
 import com.bibekgc09stack.socialshop.ui.components.GradientAvatar
 import com.bibekgc09stack.socialshop.ui.components.ProductCard
-import com.bibekgc09stack.socialshop.ui.components.SmoothImage
 import com.bibekgc09stack.socialshop.ui.components.bouncyClick
 import com.bibekgc09stack.socialshop.ui.theme.DiscountRed
-import com.bibekgc09stack.socialshop.ui.theme.GradientPrimary
 import com.bibekgc09stack.socialshop.ui.theme.InkText
 import com.bibekgc09stack.socialshop.ui.theme.LightGreyBg
 import com.bibekgc09stack.socialshop.ui.theme.PrimaryBlue
@@ -118,50 +119,48 @@ private val BANNERS = listOf(
     BannerItem("Sports Zone", "Starting at just ₹149", "👟", "Sports", listOf(Color(0xFF16A34A), Color(0xFF0EA5E9))),
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(state: AppState) {
     val searching = state.searchQuery.isNotBlank()
-    val filtered = state.filteredProducts()
-    val pagerState = rememberPagerState(pageCount = { BANNERS.size })
-    val scope = rememberCoroutineScope()
-    var showSkeleton by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
-        delay(650)
-        showSkeleton = false
+    val filtered = remember(state.searchQuery, state.selectedCategory, state.shopFilterId) {
+        state.filteredProducts()
     }
+    val pagerState = rememberPagerState(pageCount = { BANNERS.size })
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val showTopFab by remember { derivedStateOf { listState.firstVisibleItemIndex > 2 } }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(LightGreyBg),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(GradientPrimary),
+        Surface(
+            color = Color.White,
+            shadowElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 14.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Filled.LocationOn,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = PrimaryBlue,
                         modifier = Modifier.size(20.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(text = "Deliver to", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
-                        Text(text = "Home - 110001", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(text = "Deliver to", color = TextGrey, fontSize = 11.sp)
+                        Text(text = "Home - 110001", color = InkText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                     Box {
                         IconButton(onClick = {}) {
                             Icon(
                                 imageVector = Icons.Filled.Notifications,
                                 contentDescription = "Notifications",
-                                tint = Color.White,
+                                tint = InkText,
                             )
                         }
                         Box(
@@ -183,7 +182,7 @@ fun HomeScreen(state: AppState) {
                             Icon(
                                 imageVector = Icons.Filled.ShoppingCart,
                                 contentDescription = "Cart",
-                                tint = Color.White,
+                                tint = InkText,
                             )
                         }
                     } else {
@@ -191,18 +190,17 @@ fun HomeScreen(state: AppState) {
                             Icon(
                                 imageVector = Icons.Filled.ShoppingCart,
                                 contentDescription = "Cart",
-                                tint = Color.White,
+                                tint = InkText,
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Surface(
-                    color = Color.White,
+                    color = Color(0xFFF1F2FA),
                     shape = RoundedCornerShape(16.dp),
-                    shadowElevation = 4.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -253,167 +251,96 @@ fun HomeScreen(state: AppState) {
             }
         }
 
-        PullToRefreshBox(
-            isRefreshing = state.isRefreshing,
-            onRefresh = {
-                scope.launch {
-                    state.isRefreshing = true
-                    delay(750)
-                    state.isRefreshing = false
-                }
-            },
-            modifier = Modifier.weight(1f),
-        ) {
-            if (showSkeleton) {
-                SkeletonContent()
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 16.dp),
-                ) {
-                    if (!searching) {
-                        item { CategoriesSection(state) }
-                        item { BannerSection(pagerState) { category -> state.selectedCategory = category } }
-                        item { FlashSaleSection(state) }
-                        item { StoriesSection(state) }
-                        item {
-                            Column(
-                                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp),
-                            ) {
-                                Text(
-                                    text = "Recommended for you",
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = InkText,
-                                )
-                                Text(
-                                    text = "Handpicked from shops you follow and love",
-                                    fontSize = 13.sp,
-                                    color = TextGrey,
-                                )
-                            }
-                        }
-                    } else {
-                        item {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 16.dp),
+            ) {
+                if (!searching) {
+                    item { CategoriesSection(state) }
+                    item { BannerSection(pagerState) { category -> state.selectedCategory = category } }
+                    item { FlashSaleSection(state) }
+                    item { StoriesSection(state) }
+                    item {
+                        Column(
+                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp),
+                        ) {
                             Text(
-                                text = "Results for \"${state.searchQuery}\"",
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
+                                text = "Recommended for you",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold,
                                 color = InkText,
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                            )
+                            Text(
+                                text = "Handpicked from shops you follow and love",
+                                fontSize = 13.sp,
+                                color = TextGrey,
                             )
                         }
                     }
+                } else {
+                    item {
+                        Text(
+                            text = "Results for \"${state.searchQuery}\"",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = InkText,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                        )
+                    }
+                }
 
-                    if (filtered.isEmpty()) {
-                        item { EmptyResults(state) }
-                    } else {
-                        val rows = filtered.chunked(2)
-                        itemsIndexed(rows, key = { _, row -> row.first().id }) { rowIndex, rowProducts ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 20.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            ) {
-                                rowProducts.forEachIndexed { colIndex, product ->
-                                    EntranceBox(
-                                        index = rowIndex * 2 + colIndex,
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        ProductCard(
-                                            product = product,
-                                            state = state,
-                                            onClick = { state.selectedProduct = product },
-                                        )
-                                    }
+                if (filtered.isEmpty()) {
+                    item { EmptyResults(state) }
+                } else {
+                    val rows = filtered.chunked(2)
+                    itemsIndexed(rows, key = { _, row -> row.first().id }) { rowIndex, rowProducts ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            rowProducts.forEachIndexed { colIndex, product ->
+                                EntranceBox(
+                                    index = rowIndex * 2 + colIndex,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    ProductCard(
+                                        product = product,
+                                        state = state,
+                                        onClick = { state.selectedProduct = product },
+                                    )
                                 }
-                                if (rowProducts.size == 1) {
-                                    Spacer(modifier = Modifier.weight(1f))
-                                }
+                            }
+                            if (rowProducts.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }
                 }
             }
-        }
-    }
-}
 
-@Composable
-private fun SkeletonContent() {
-    val transition = rememberInfiniteTransition(label = "skeleton")
-    val alpha by transition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.85f,
-        animationSpec = infiniteRepeatable(tween(750), RepeatMode.Reverse),
-        label = "alpha",
-    )
-    val skeletonColor = Color(0xFFE3E7F0).copy(alpha = alpha)
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                repeat(5) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(
-                            modifier = Modifier
-                                .size(56.dp)
-                                .clip(CircleShape)
-                                .background(skeletonColor),
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .width(44.dp)
-                                .height(10.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(skeletonColor),
-                        )
-                    }
-                }
-            }
-        }
-        item {
-            Box(
+            AnimatedVisibility(
+                visible = showTopFab,
+                enter = fadeIn() + scaleIn(initialScale = 0.6f),
+                exit = fadeOut() + scaleOut(targetScale = 0.6f),
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(140.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(skeletonColor),
-            )
-        }
-        items(3) {
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                repeat(2) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(140.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(skeletonColor),
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Box(
-                            modifier = Modifier
-                                .width(110.dp)
-                                .height(14.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(skeletonColor),
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .width(70.dp)
-                                .height(14.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(skeletonColor),
-                        )
-                    }
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 16.dp),
+            ) {
+                FloatingActionButton(
+                    onClick = {
+                        scope.launch { listState.animateScrollToItem(0) }
+                    },
+                    containerColor = PrimaryBlue,
+                    contentColor = Color.White,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.KeyboardArrowUp,
+                        contentDescription = "Back to top",
+                    )
                 }
             }
         }
@@ -657,13 +584,14 @@ private fun DealCard(product: Product, state: AppState, onClick: () -> Unit) {
     ) {
         Column {
             Box {
-                SmoothImage(
-                    url = product.image,
+                AsyncImage(
+                    model = product.image,
+                    contentDescription = product.title,
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(96.dp)
                         .background(Color(0xFFEDEFF7)),
-                    requestSize = 400,
                 )
                 if (offPercent > 0) {
                     Surface(
