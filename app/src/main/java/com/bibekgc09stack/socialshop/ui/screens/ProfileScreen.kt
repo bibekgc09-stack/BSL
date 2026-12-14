@@ -226,7 +226,7 @@ fun ProfileScreen(state: AppState) {
                             )
                         } else {
                             Text(
-                                text = "In shops ke naye products tumhe Home pe dikhenge",
+                                text = "New products from these shops will appear on Home.",
                                 color = TextGrey,
                                 fontSize = 13.sp,
                             )

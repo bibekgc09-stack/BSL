@@ -81,7 +81,7 @@ fun WishlistScreen(state: AppState) {
                 }
                 Spacer(modifier = Modifier.height(18.dp))
                 Text(
-                    text = "Wishlist khaali hai",
+                    text = "Your wishlist is empty",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = InkText,

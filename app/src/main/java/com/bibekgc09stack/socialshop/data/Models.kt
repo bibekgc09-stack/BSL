@@ -214,26 +214,26 @@ object MockData {
     val reviews: List<Review> = listOf(
         Review(
             name = "Priya Sharma", rating = 5, date = "12 Dec 2026",
-            title = "Bahut badhiya quality!",
-            text = "Product bilkul photo jaisa hai. Delivery bhi ek din me ho gayi. Bahut khush hoon!",
+            title = "Excellent quality!",
+            text = "Product looks exactly like the photo. Delivery arrived in a day. Very happy!",
             helpful = 128,
         ),
         Review(
             name = "Rahul Verma", rating = 4, date = "8 Dec 2026",
-            title = "Value for money",
-            text = "Quality price ke hisab se bahut achhi hai. Packaging bhi solid thi.",
+            title = "Great value for money",
+            text = "Quality is very good for the price. Packaging was solid too.",
             helpful = 64,
         ),
         Review(
             name = "Sneha Patel", rating = 5, date = "2 Dec 2026",
             title = "Highly recommended",
-            text = "Dusri baar order kar rahi hoon. Shop ka service bahut badhiya hai.",
+            text = "Ordering for the second time. The shop service is excellent.",
             helpful = 41,
         ),
         Review(
             name = "Amit Kumar", rating = 3, date = "25 Nov 2026",
-            title = "Theek hai",
-            text = "Product theek hai lekin delivery 2 din late ho gayi thi.",
+            title = "Average",
+            text = "Product is fine, but delivery was two days late.",
             helpful = 12,
         ),
     )
