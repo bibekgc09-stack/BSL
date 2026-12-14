@@ -87,11 +87,11 @@ dependencies {
 
     implementation("io.coil-kt:coil-compose:2.7.0")
 
-    // Supabase: database (PostgREST) + realtime broadcast + storage (photo/video)
-    implementation(platform("io.github.jan-tennert.supabase:supabase-bom:3.0.0"))
-    implementation("io.github.jan-tennert.supabase:postgrest")
-    implementation("io.github.jan-tennert.supabase:realtime")
-    implementation("io.github.jan-tennert.supabase:storage")
+    // Supabase KT 3.9: database (PostgREST) + realtime broadcast + storage (photo/video)
+    // Artifact names me -kt suffix lagta hai (postgrest-kt, realtime-kt, storage-kt)
+    implementation("io.github.jan-tennert.supabase:postgrest-kt:3.9.0")
+    implementation("io.github.jan-tennert.supabase:realtime-kt:3.9.0")
+    implementation("io.github.jan-tennert.supabase:storage-kt:3.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
