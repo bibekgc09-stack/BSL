@@ -14,7 +14,7 @@ import java.util.Calendar
 import java.util.Locale
 
 enum class Tab {
-    HOME, SHOP, CART, PROFILE
+    HOME, SHOP, VIDEOS, CART, PROFILE
 }
 
 class AppState {
@@ -134,6 +134,11 @@ class AppState {
         searchQuery = ""
         selectedCategory = "All"
         shopFilterId = null
+    }
+
+    /** Saare filters ek saath reset — quick chip bhi ViewModel me reset hota hai. */
+    fun clearAllFilters() {
+        clearFilters()
     }
 
     fun filteredProducts(): List<Product> {

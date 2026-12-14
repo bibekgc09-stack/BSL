@@ -76,6 +76,7 @@ import com.bibekgc09stack.socialshop.ui.components.EntranceBox
 import com.bibekgc09stack.socialshop.ui.components.ProductCard
 import com.bibekgc09stack.socialshop.ui.components.bouncyClick
 import com.bibekgc09stack.socialshop.ui.theme.DiscountRed
+import com.bibekgc09stack.socialshop.ui.theme.GradientPrimary
 import com.bibekgc09stack.socialshop.ui.theme.InkText
 import com.bibekgc09stack.socialshop.ui.theme.LightGreyBg
 import com.bibekgc09stack.socialshop.ui.theme.PrimaryBlue
@@ -106,8 +107,8 @@ val CATEGORIES = listOf(
 )
 
 val BANNERS = listOf(
-    BannerItem("Big Electronics Sale", "Up to 60% OFF on gadgets", "📱", "Electronics", listOf(Color(0xFF4F46E5), Color(0xFF7C3AED))),
-    BannerItem("Fashion Fest", "Min. 50% OFF on styles", "👗", "Fashion", listOf(Color(0xFFEC4899), Color(0xFFF97316))),
+    BannerItem("Big Electronics Sale", "Up to 60% OFF on gadgets", "📱", "Electronics", listOf(Color(0xFFF43397), Color(0xFFFF6B35))),
+    BannerItem("Fashion Fest", "Min. 50% OFF on styles", "👗", "Fashion", listOf(Color(0xFF7C3AED), Color(0xFFF43397))),
     BannerItem("Sports Zone", "Starting at just ₹149", "👟", "Sports", listOf(Color(0xFF16A34A), Color(0xFF0EA5E9))),
 )
 
@@ -128,7 +129,6 @@ fun HomeScreen(state: AppState) {
     val scope = rememberCoroutineScope()
     val showTopFab by remember { derivedStateOf { listState.firstVisibleItemIndex > 2 } }
 
-    // Poora top block scroll par collapse hoga (hysteresis ke saath — flicker nahi hoga)
     var headerCollapsed by remember { mutableStateOf(false) }
     LaunchedEffect(listState) {
         snapshotFlow {
@@ -157,32 +157,28 @@ fun HomeScreen(state: AppState) {
                     spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)
                 ),
             ) {
-                Surface(
-                    color = Color.White,
-                    shadowElevation = 2.dp,
-                    modifier = Modifier.fillMaxWidth(),
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(GradientPrimary),
                 ) {
                     Column(
-                        modifier = Modifier.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 14.dp),
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 16.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Filled.LocationOn,
-                                contentDescription = null,
-                                tint = PrimaryBlue,
-                                modifier = Modifier.size(20.dp),
+                            Text(
+                                text = "SocialShop",
+                                color = Color.White,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.weight(1f),
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(text = "Deliver to", color = TextGrey, fontSize = 11.sp)
-                                Text(text = "Home - 110001", color = InkText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            }
                             Box {
                                 IconButton(onClick = {}) {
                                     Icon(
                                         imageVector = Icons.Filled.Notifications,
                                         contentDescription = "Notifications",
-                                        tint = InkText,
+                                        tint = Color.White,
                                     )
                                 }
                                 Box(
@@ -191,7 +187,7 @@ fun HomeScreen(state: AppState) {
                                         .padding(top = 10.dp, end = 10.dp)
                                         .size(9.dp)
                                         .clip(CircleShape)
-                                        .background(DiscountRed),
+                                        .background(Color.White),
                                 )
                             }
                             if (state.cartItemCount() > 0) {
@@ -204,7 +200,7 @@ fun HomeScreen(state: AppState) {
                                     Icon(
                                         imageVector = Icons.Filled.ShoppingCart,
                                         contentDescription = "Cart",
-                                        tint = InkText,
+                                        tint = Color.White,
                                     )
                                 }
                             } else {
@@ -212,15 +208,32 @@ fun HomeScreen(state: AppState) {
                                     Icon(
                                         imageVector = Icons.Filled.ShoppingCart,
                                         contentDescription = "Cart",
-                                        tint = InkText,
+                                        tint = Color.White,
                                     )
                                 }
                             }
                         }
 
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Filled.LocationOn,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Deliver to Home - 110001",
+                                color = Color.White.copy(alpha = 0.9f),
+                                fontSize = 12.sp,
+                            )
+                        }
+
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        SearchPill(state = state, modifier = Modifier.fillMaxWidth())
+                        SearchPill(state = state, modifier = Modifier.fillMaxWidth(), containerColor = Color.White)
                     }
                 }
 
@@ -236,7 +249,6 @@ fun HomeScreen(state: AppState) {
             }
         }
 
-        // Mini bar: header collapse hone par bhi location + search accessible rehta hai
         AnimatedVisibility(
             visible = headerCollapsed,
             enter = expandVertically(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)) + fadeIn(),
@@ -371,9 +383,9 @@ fun HomeScreen(state: AppState) {
 }
 
 @Composable
-private fun SearchPill(state: AppState, modifier: Modifier = Modifier, verticalPadding: Dp = 12.dp) {
+private fun SearchPill(state: AppState, modifier: Modifier = Modifier, verticalPadding: Dp = 12.dp, containerColor: Color = Color(0xFFF1F2FA)) {
     Surface(
-        color = Color(0xFFF1F2FA),
+        color = containerColor,
         shape = RoundedCornerShape(16.dp),
         modifier = modifier,
     ) {
