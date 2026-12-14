@@ -99,7 +99,7 @@ fun OrderSuccessScreen(state: AppState) {
             Spacer(modifier = Modifier.height(8.dp))
         }
         Text(
-            text = "Dhanyavaad! Tumhara order ${order?.paymentMethod ?: ""} se place ho gaya hai. Jald hi delivery ho jayegi.",
+            text = "Thank you! Your order (${order?.paymentMethod ?: ""}) has been placed and will be delivered soon.",
             color = TextGrey,
             fontSize = 14.sp,
             textAlign = TextAlign.Center,

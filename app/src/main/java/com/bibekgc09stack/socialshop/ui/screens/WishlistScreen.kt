@@ -88,7 +88,7 @@ fun WishlistScreen(state: AppState) {
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Kisi product pe dil dabao, yahan dikhega",
+                    text = "Tap the heart on any product to save it here.",
                     color = TextGrey,
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center,

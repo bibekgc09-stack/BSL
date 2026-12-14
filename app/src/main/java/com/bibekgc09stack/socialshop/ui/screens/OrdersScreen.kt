@@ -92,7 +92,7 @@ fun OrdersScreen(state: AppState) {
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Jab tum kuch order karoge, yahan dikhega",
+                    text = "When you place an order, it will appear here.",
                     color = TextGrey,
                     fontSize = 14.sp,
                 )
@@ -141,7 +141,7 @@ fun OrdersScreen(state: AppState) {
                                             text = "Placed",
                                             color = SuccessGreen,
                                             fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.Bold,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                         )
                                     }

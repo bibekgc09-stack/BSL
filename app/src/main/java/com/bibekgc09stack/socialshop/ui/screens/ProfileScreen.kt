@@ -220,7 +220,7 @@ fun ProfileScreen(state: AppState) {
                         Spacer(modifier = Modifier.height(6.dp))
                         if (state.followedShops().isEmpty()) {
                             Text(
-                                text = "Abhi koi shop follow nahi hai. Explore tab me jaakar Follow dabao!",
+                                text = "You aren't following any shops yet. Visit Explore to follow shops.",
                                 color = TextGrey,
                                 fontSize = 14.sp,
                             )
@@ -310,7 +310,7 @@ fun ProfileScreen(state: AppState) {
         AlertDialog(
             onDismissRequest = { selectedMenu = null },
             title = { Text(text = selectedMenu ?: "") },
-            text = { Text("Ye feature abhi demo me hai — jald aa raha hai!") },
+            text = { Text("This feature is coming soon.") },
             confirmButton = {
                 TextButton(onClick = { selectedMenu = null }) { Text("OK") }
             },
