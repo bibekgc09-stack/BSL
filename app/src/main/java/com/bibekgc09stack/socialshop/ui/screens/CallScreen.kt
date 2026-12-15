@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
+import android.media.AudioManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
@@ -47,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -62,6 +64,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -69,6 +72,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.bibekgc09stack.socialshop.data.Contact
+import com.bibekgc09stack.socialshop.data.RealtimeCallSession
+import org.webrtc.SurfaceViewRenderer
 import com.bibekgc09stack.socialshop.ui.CallingViewModel
 import com.bibekgc09stack.socialshop.ui.components.AvatarCircle
 import com.bibekgc09stack.socialshop.ui.components.bouncyClick
@@ -94,6 +99,17 @@ fun CallScreen(viewModel: CallingViewModel) {
     val contact = viewModel.contactById(call.contactId) ?: return
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    LaunchedEffect(call.isSpeakerOn) {
+        audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+        audioManager.isSpeakerphoneOn = call.isSpeakerOn
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            audioManager.isSpeakerphoneOn = false
+            audioManager.mode = AudioManager.MODE_NORMAL
+        }
+    }
 
     var seconds by remember(call.contactId) { mutableStateOf(0) }
     LaunchedEffect(call.contactId) {
@@ -104,10 +120,15 @@ fun CallScreen(viewModel: CallingViewModel) {
     }
 
     // Camera/mic permissions — zarurat ho to system dialog, deny ho to app toast karke aage badhta hai
+    var permissionsGranted by remember(call.contactId, call.isVideo) {
+        mutableStateOf(
+            (!call.isVideo || ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        if (result.values.any { !it }) {
-            viewModel.showToast("Permission denied — some features are limited")
-        }
+        permissionsGranted = result.values.all { it }
+        if (!permissionsGranted) viewModel.showToast("Camera and microphone permission are required for calls")
     }
     LaunchedEffect(call.contactId, call.isVideo) {
         val needed = mutableListOf<String>()
@@ -120,14 +141,46 @@ fun CallScreen(viewModel: CallingViewModel) {
         if (needed.isNotEmpty()) permissionLauncher.launch(needed.toTypedArray())
     }
 
+    var connectionStatus by remember(call.roomId) { mutableStateOf("Preparing call") }
+    var realtimeSession by remember(call.roomId) { mutableStateOf<RealtimeCallSession?>(null) }
+    var remoteRenderer by remember(call.roomId) { mutableStateOf<SurfaceViewRenderer?>(null) }
+    var localRenderer by remember(call.roomId) { mutableStateOf<SurfaceViewRenderer?>(null) }
+    LaunchedEffect(call.roomId, permissionsGranted) {
+        if (permissionsGranted && call.roomId.isNotBlank() && realtimeSession == null) {
+            runCatching {
+                RealtimeCallSession(
+                    context = context,
+                    roomId = call.roomId,
+                    displayName = "BSL user",
+                    initiator = call.isCaller,
+                    isVideo = call.isVideo,
+                    onState = { connectionStatus = it },
+                )
+            }.onSuccess { realtimeSession = it }
+                .onFailure { connectionStatus = "Call setup failed: ${it.message}" }
+        } else if (call.roomId.isBlank()) {
+            connectionStatus = "Call room is missing — update the app and try again"
+        }
+    }
+    DisposableEffect(realtimeSession) {
+        onDispose { realtimeSession?.close() }
+    }
+    LaunchedEffect(realtimeSession, remoteRenderer, localRenderer) {
+        remoteRenderer?.let { realtimeSession?.attachRemoteRenderer(it) }
+        localRenderer?.let { realtimeSession?.attachLocalRenderer(it) }
+    }
+    LaunchedEffect(realtimeSession, call.isMuted, call.isCameraOff) {
+        realtimeSession?.setMicrophoneEnabled(!call.isMuted)
+        realtimeSession?.setCameraEnabled(!call.isCameraOff)
+    }
+
     // Screen share: asal system permission dialog (MediaProjection)
     val projectionManager = remember {
         context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
     }
     val screenShareLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            viewModel.setScreenSharing(true)
-            viewModel.showToast("Screen sharing started")
+            viewModel.showToast("Screen capture permission granted; live streaming is not connected yet")
         } else {
             viewModel.showToast("Screen share cancelled")
         }
@@ -173,20 +226,16 @@ fun CallScreen(viewModel: CallingViewModel) {
                             modifier = Modifier.size(64.dp),
                         )
                         Spacer(modifier = Modifier.height(16.dp))
-                        Text(text = "You are sharing your screen", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(text = "Screen-share permission granted", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(6.dp))
-                        Text(text = "${contact.name} can see your screen", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+                        Text(text = "Live screen streaming is not connected yet", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
                     }
                 }
             }
             call.isVideo && !call.isCameraOff -> {
-                AsyncImage(
-                    model = "https://picsum.photos/seed/${contact.id}call/800/1000",
-                    contentDescription = contact.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer(scaleX = videoScale.value, scaleY = videoScale.value),
+                AndroidView(
+                    factory = { viewContext -> SurfaceViewRenderer(viewContext).also { remoteRenderer = it } },
+                    modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = videoScale.value, scaleY = videoScale.value),
                 )
                 Box(
                     modifier = Modifier
@@ -224,6 +273,7 @@ fun CallScreen(viewModel: CallingViewModel) {
                 Text(text = contact.name, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(text = formatCallDuration(seconds), color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp)
+                Text(text = connectionStatus, color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp)
             }
         } else if (!call.isScreenSharing) {
             Column(
@@ -272,10 +322,8 @@ fun CallScreen(viewModel: CallingViewModel) {
                         Text(text = "Camera off", color = Color.White, fontSize = 10.sp)
                     }
                 } else {
-                    AsyncImage(
-                        model = "https://picsum.photos/seed/self${contact.id}/400/500",
-                        contentDescription = "You",
-                        contentScale = ContentScale.Crop,
+                    AndroidView(
+                        factory = { viewContext -> SurfaceViewRenderer(viewContext).also { localRenderer = it } },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -322,7 +370,7 @@ fun CallScreen(viewModel: CallingViewModel) {
                         icon = Icons.Filled.Refresh,
                         label = "Flip",
                         backgroundColor = Color.White.copy(alpha = 0.22f),
-                        onClick = { viewModel.showToast("Camera switched") },
+                        onClick = { realtimeSession?.switchCamera() },
                     )
                 }
                 ControlButton(

@@ -70,6 +70,7 @@ android {
 }
 
 dependencies {
+    implementation("org.jetbrains.kotlin:kotlin-stdlib:2.4.21")
     implementation(platform("androidx.compose:compose-bom:2024.09.03"))
 
     implementation("androidx.core:core-ktx:1.13.1")
@@ -86,9 +87,12 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0") // Cloudflare WebSocket signaling
+    implementation("io.github.webrtc-sdk:android:150.7871.10") {
+        exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")
+    } // WebRTC audio/video engine
 
     // Supabase KT 3.9: database (PostgREST) + realtime broadcast + storage (photo/video)
-    // Artifact names me -kt suffix lagta hai (postgrest-kt, realtime-kt, storage-kt)
     implementation("io.github.jan-tennert.supabase:postgrest-kt:3.9.0")
     implementation("io.github.jan-tennert.supabase:realtime-kt:3.9.0")
     implementation("io.github.jan-tennert.supabase:storage-kt:3.9.0")

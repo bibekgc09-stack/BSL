@@ -115,11 +115,7 @@ fun CallingApp(viewModel: CallingViewModel) {
     var tabIndex by remember { mutableStateOf(0) }
     var openChatId by remember { mutableStateOf<String?>(null) }
 
-    // App khulne ke 6 second baad demo incoming call aati hai (ek baar)
-    LaunchedEffect(Unit) {
-        delay(6000)
-        viewModel.simulateIncoming()
-    }
+    // Incoming calls ab sirf live signaling se aayengi; fake auto-call disabled.
 
     BackHandler(
         enabled = uiState.activeCall != null || uiState.incomingCall != null || openChatId != null,
