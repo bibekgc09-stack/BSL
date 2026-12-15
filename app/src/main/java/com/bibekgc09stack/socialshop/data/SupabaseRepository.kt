@@ -5,8 +5,13 @@ import android.net.Uri
 import com.bibekgc09stack.socialshop.BuildConfig
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.realtime.Realtime
+import io.github.jan.supabase.realtime.broadcast
+import io.github.jan.supabase.realtime.broadcastFlow
+import io.github.jan.supabase.realtime.realtime
 import io.github.jan.supabase.storage.Storage
+import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -68,6 +73,12 @@ data class CallSignal(
  * Keys set hote hi contacts, messages, call logs database se aate hain,
  * photo/video Storage me upload hote hain, aur chat/call events Realtime
  * broadcast se dusre phone tak turant pahunchte hain.
+ *
+ * Supabase-kt 3.9 API notes:
+ * - Extension properties `SupabaseClient.postgrest` / `.realtime` / `.storage`
+ *   ko import karna padta hai (plugin class import kaafi nahi hai).
+ * - Typed broadcast ke liye `channel.broadcast(event, value)` aur
+ *   `channel.broadcastFlow<T>(event)` reified extensions use hoti hain.
  */
 class SupabaseRepository(private val context: Context) {
 
