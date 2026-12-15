@@ -1,0 +1,66 @@
+name: Build Android AAB (Gradle)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Install Android SDK 37 (preinstalled SDK + license accept)
+        run: |
+          export ANDROID_SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$PATH"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          ls "$ANDROID_SDK_ROOT/platforms" || true
+          (yes | sdkmanager --licenses > /dev/null) || true
+          if [ ! -d "$ANDROID_SDK_ROOT/platforms/android-37" ]; then
+            sdkmanager "platforms;android-37"
+          fi
+          if [ ! -d "$ANDROID_SDK_ROOT/build-tools/37.0.0" ]; then
+            sdkmanager "build-tools;37.0.0"
+          fi
+          ls "$ANDROID_SDK_ROOT/platforms"
+
+      - name: Setup Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
+
+      - name: Build Release AAB
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: gradle bundleRelease --no-daemon --stacktrace -PSUPABASE_URL="$SUPABASE_URL" -PSUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+
+      - name: Verify AAB
+        run: |
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          ls -lh app/build/outputs/bundle/release/ || true
+          test -f "$AAB" || { echo "ERROR: app-release.aab nahi mila"; exit 1; }
+          echo "OK: Release AAB ban gaya"
+
+      - name: Upload AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SocialShopApp-AAB-Kotlin-Release
+          path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
