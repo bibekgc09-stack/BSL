@@ -9,6 +9,7 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.realtime.broadcast
 import io.github.jan.supabase.realtime.broadcastFlow
+import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.realtime
 import io.github.jan.supabase.storage.Storage
 import io.github.jan.supabase.storage.storage
@@ -79,6 +80,8 @@ data class CallSignal(
  *   ko import karna padta hai (plugin class import kaafi nahi hai).
  * - Typed broadcast ke liye `channel.broadcast(event, value)` aur
  *   `channel.broadcastFlow<T>(event)` reified extensions use hoti hain.
+ * - `realtime.channel(id)` ke liye `io.github.jan.supabase.realtime.channel`
+ *   extension import chahiye (default builder {} ke saath).
  */
 class SupabaseRepository(private val context: Context) {
 
