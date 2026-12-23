@@ -32,6 +32,7 @@ data class CallingUiState(
     val activeCall: ActiveCall? = null,
     val incomingCall: Contact? = null,
     val incomingRoomId: String = "",
+    val incomingIsVideo: Boolean = true,
     val settings: CallSettings = CallSettings(),
     val toastMessage: String? = null,
     val toastId: Int = 0,
@@ -208,6 +209,7 @@ class CallingViewModel : ViewModel() {
             roomId = roomId,
         ))
     }
+
     fun toggleMute() = updateActiveCall { it.copy(isMuted = !it.isMuted) }
 
     fun toggleCamera() = updateActiveCall { it.copy(isCameraOff = !it.isCameraOff) }
@@ -226,11 +228,12 @@ class CallingViewModel : ViewModel() {
 
     fun endCall(durationLabel: String) {
         val active = _uiState.value.activeCall ?: return
+        val direction = if (active.isCaller) "Outgoing" else "Incoming"
         val log = CallLog(
             id = newId(),
             contactId = active.contactId,
             isVideo = active.isVideo,
-            direction = "Outgoing",
+            direction = direction,
             dateLabel = "Just now",
             durationLabel = durationLabel,
         )
@@ -244,7 +247,7 @@ class CallingViewModel : ViewModel() {
                             callerId = SupabaseRepository.ME_ID,
                             receiverId = active.contactId,
                             isVideo = active.isVideo,
-                            direction = "Outgoing",
+                            direction = direction,
                             durationSec = parseDurationSeconds(durationLabel),
                         )
                     )
@@ -274,35 +277,67 @@ class CallingViewModel : ViewModel() {
     }
 
     fun acceptIncoming() {
-        val contact = _uiState.value.incomingCall ?: return
-        val roomId = _uiState.value.incomingRoomId
+        val state = _uiState.value
+        val contact = state.incomingCall ?: return
+        val roomId = state.incomingRoomId
+        val isVideo = state.incomingIsVideo
+        val contactKnown = state.contacts.any { it.id == contact.id }
         _uiState.update {
             it.copy(
+                contacts = if (contactKnown) it.contacts else it.contacts + contact,
                 incomingCall = null,
                 incomingRoomId = "",
-                activeCall = ActiveCall(contactId = contact.id, isVideo = true, roomId = roomId, isCaller = false),
+                incomingIsVideo = true,
+                activeCall = ActiveCall(
+                    contactId = contact.id,
+                    isVideo = isVideo,
+                    roomId = roomId,
+                    isCaller = false,
+                ),
             )
         }
         broadcastSignalTo(
             contact.id,
-            CallSignal(type = "accept", senderId = SupabaseRepository.ME_ID, senderName = SupabaseRepository.ME_NAME, isVideo = true),
+            CallSignal(
+                type = "accept",
+                senderId = SupabaseRepository.ME_ID,
+                senderName = SupabaseRepository.ME_NAME,
+                isVideo = isVideo,
+                roomId = roomId,
+            ),
         )
     }
 
     fun declineIncoming() {
-        val contact = _uiState.value.incomingCall ?: return
+        val state = _uiState.value
+        val contact = state.incomingCall ?: return
+        val isVideo = state.incomingIsVideo
+        val roomId = state.incomingRoomId
         val log = CallLog(
             id = newId(),
             contactId = contact.id,
-            isVideo = true,
+            isVideo = isVideo,
             direction = "Missed",
             dateLabel = "Just now",
             durationLabel = "Missed",
         )
-        _uiState.update { it.copy(incomingCall = null, incomingRoomId = "", callLogs = listOf(log) + it.callLogs) }
+        _uiState.update {
+            it.copy(
+                incomingCall = null,
+                incomingRoomId = "",
+                incomingIsVideo = true,
+                callLogs = listOf(log) + it.callLogs,
+            )
+        }
         broadcastSignalTo(
             contact.id,
-            CallSignal(type = "decline", senderId = SupabaseRepository.ME_ID, senderName = SupabaseRepository.ME_NAME, isVideo = true),
+            CallSignal(
+                type = "decline",
+                senderId = SupabaseRepository.ME_ID,
+                senderName = SupabaseRepository.ME_NAME,
+                isVideo = isVideo,
+                roomId = roomId,
+            ),
         )
         showToast("Call declined")
     }
@@ -320,7 +355,13 @@ class CallingViewModel : ViewModel() {
                             status = "online",
                             isOnline = true,
                         )
-                    _uiState.update { it.copy(incomingCall = contact, incomingRoomId = signal.roomId) }
+                    _uiState.update {
+                        it.copy(
+                            incomingCall = contact,
+                            incomingRoomId = signal.roomId,
+                            incomingIsVideo = signal.isVideo,
+                        )
+                    }
                 }
             }
             "accept" -> showToast("Call connected")

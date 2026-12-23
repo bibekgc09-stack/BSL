@@ -4,8 +4,10 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
-import android.media.projection.MediaProjectionManager
 import android.media.AudioManager
+import android.media.projection.MediaProjectionManager
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
@@ -62,43 +64,46 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import coil.compose.AsyncImage
+import com.bibekgc09stack.socialshop.ScreenShareService
 import com.bibekgc09stack.socialshop.data.Contact
 import com.bibekgc09stack.socialshop.data.RealtimeCallSession
-import org.webrtc.SurfaceViewRenderer
 import com.bibekgc09stack.socialshop.ui.CallingViewModel
 import com.bibekgc09stack.socialshop.ui.components.AvatarCircle
 import com.bibekgc09stack.socialshop.ui.components.bouncyClick
 import com.bibekgc09stack.socialshop.ui.formatCallDuration
 import com.bibekgc09stack.socialshop.ui.saveScreenshot
 import com.bibekgc09stack.socialshop.ui.theme.GradientPrimary
-import com.bibekgc09stack.socialshop.ui.theme.InkText
 import com.bibekgc09stack.socialshop.ui.theme.PrimaryBlue
-import com.bibekgc09stack.socialshop.ui.theme.TextGrey
 import kotlinx.coroutines.delay
+import org.webrtc.SurfaceViewRenderer
 
 /**
  * 1-to-1 call screen — video aur voice dono ke liye.
- * Controls asal state toggle karte hain (mute, video on/off, speaker, share).
- * Note: ye demo UI hai — asal peer-to-peer media ke liye WebRTC + signaling
- * server lagega; yahan permission flow, timer, screenshot aur screen-share
- * permission asal Android APIs se jude hain.
+ * Native WebRTC media Cloudflare signaling room se connect hota hai; MediaProjection
+ * screen share video track par chadhta hai. Controls asal state/media track controls hain.
  */
 @Composable
 fun CallScreen(viewModel: CallingViewModel) {
     val uiState by viewModel.uiState.collectAsState()
     val call = uiState.activeCall ?: return
-    val contact = viewModel.contactById(call.contactId) ?: return
+    val contact = viewModel.contactById(call.contactId) ?: Contact(
+        id = call.contactId,
+        name = "Unknown",
+        avatar = "",
+        phone = "",
+        status = "",
+        isOnline = false,
+    )
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     LaunchedEffect(call.isSpeakerOn) {
         audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
@@ -106,6 +111,7 @@ fun CallScreen(viewModel: CallingViewModel) {
     }
     DisposableEffect(Unit) {
         onDispose {
+            ScreenShareService.stop(context)
             audioManager.isSpeakerphoneOn = false
             audioManager.mode = AudioManager.MODE_NORMAL
         }
@@ -154,7 +160,14 @@ fun CallScreen(viewModel: CallingViewModel) {
                     displayName = "BSL user",
                     initiator = call.isCaller,
                     isVideo = call.isVideo,
-                    onState = { connectionStatus = it },
+                    onState = { status -> mainHandler.post { connectionStatus = status } },
+                    onScreenShareStopped = {
+                        mainHandler.post {
+                            ScreenShareService.stop(context)
+                            viewModel.setScreenSharing(false)
+                            viewModel.showToast("Screen sharing stopped")
+                        }
+                    },
                 )
             }.onSuccess { realtimeSession = it }
                 .onFailure { connectionStatus = "Call setup failed: ${it.message}" }
@@ -169,27 +182,40 @@ fun CallScreen(viewModel: CallingViewModel) {
         remoteRenderer?.let { realtimeSession?.attachRemoteRenderer(it) }
         localRenderer?.let { realtimeSession?.attachLocalRenderer(it) }
     }
-    LaunchedEffect(realtimeSession, call.isMuted, call.isCameraOff) {
+    LaunchedEffect(realtimeSession, call.isMuted, call.isCameraOff, call.isScreenSharing) {
         realtimeSession?.setMicrophoneEnabled(!call.isMuted)
-        realtimeSession?.setCameraEnabled(!call.isCameraOff)
+        if (!call.isScreenSharing) realtimeSession?.setCameraEnabled(!call.isCameraOff)
     }
 
-    // Screen share: asal system permission dialog (MediaProjection)
+    // Screen share: foreground service pehle start (Android 10+ requirement), phir MediaProjection permission
     val projectionManager = remember {
         context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
     }
     val screenShareLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            viewModel.showToast("Screen capture permission granted; live streaming is not connected yet")
+            val started = realtimeSession?.startScreenShare(result.data) == true
+            if (started) {
+                viewModel.setScreenSharing(true)
+                viewModel.showToast("Screen sharing started")
+            } else {
+                ScreenShareService.stop(context)
+                viewModel.showToast("Screen sharing is not available for this call")
+            }
         } else {
+            ScreenShareService.stop(context)
             viewModel.showToast("Screen share cancelled")
         }
     }
     fun onShareClick() {
         if (call.isScreenSharing) {
+            realtimeSession?.stopScreenShare()
             viewModel.setScreenSharing(false)
+            ScreenShareService.stop(context)
             viewModel.showToast("Screen sharing stopped")
+        } else if (!call.isVideo) {
+            viewModel.showToast("Screen sharing is available in video calls")
         } else {
+            ScreenShareService.start(context)
             screenShareLauncher.launch(projectionManager.createScreenCaptureIntent())
         }
     }
@@ -211,31 +237,12 @@ fun CallScreen(viewModel: CallingViewModel) {
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         // ---- Background layer ----
         when {
-            call.isScreenSharing -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color(0xFF0B141A)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Filled.ScreenShare,
-                            contentDescription = null,
-                            tint = Color(0xFF25D366),
-                            modifier = Modifier.size(64.dp),
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(text = "Screen-share permission granted", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(text = "Live screen streaming is not connected yet", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
-                    }
-                }
-            }
-            call.isVideo && !call.isCameraOff -> {
+            call.isVideo -> {
                 AndroidView(
                     factory = { viewContext -> SurfaceViewRenderer(viewContext).also { remoteRenderer = it } },
-                    modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = videoScale.value, scaleY = videoScale.value),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer(scaleX = videoScale.value, scaleY = videoScale.value),
                 )
                 Box(
                     modifier = Modifier
@@ -262,8 +269,8 @@ fun CallScreen(viewModel: CallingViewModel) {
             }
         }
 
-        // ---- Top info: naam + timer (video me upar, voice me beech me avatar ke saath) ----
-        if (call.isVideo && !call.isCameraOff && !call.isScreenSharing) {
+        // ---- Top info: video me naam + timer, voice me center avatar ----
+        if (call.isVideo) {
             Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -274,8 +281,34 @@ fun CallScreen(viewModel: CallingViewModel) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(text = formatCallDuration(seconds), color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp)
                 Text(text = connectionStatus, color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp)
+                if (call.isScreenSharing) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.6f),
+                        shape = RoundedCornerShape(50.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.ScreenShare,
+                                contentDescription = null,
+                                tint = Color(0xFF25D366),
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "You are sharing your screen",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
             }
-        } else if (!call.isScreenSharing) {
+        } else {
             Column(
                 modifier = Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -285,11 +318,12 @@ fun CallScreen(viewModel: CallingViewModel) {
                 Text(text = contact.name, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = if (call.isVideo) "Camera off • ${formatCallDuration(seconds)}" else formatCallDuration(seconds),
+                    text = formatCallDuration(seconds),
                     color = Color.White.copy(alpha = 0.8f),
                     fontSize = 15.sp,
                 )
-                if (!call.isVideo && !call.isMuted) {
+                Text(text = connectionStatus, color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp)
+                if (!call.isMuted) {
                     Spacer(modifier = Modifier.height(18.dp))
                     VoiceWaveform()
                 }
@@ -365,7 +399,7 @@ fun CallScreen(viewModel: CallingViewModel) {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     },
                 )
-                if (call.isVideo) {
+                if (call.isVideo && !call.isScreenSharing) {
                     ControlButton(
                         icon = Icons.Filled.Refresh,
                         label = "Flip",
@@ -402,7 +436,7 @@ fun CallScreen(viewModel: CallingViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (call.isVideo) {
+                if (call.isVideo && !call.isScreenSharing) {
                     ControlButton(
                         icon = if (call.isCameraOff) Icons.Filled.VideocamOff else Icons.Filled.Videocam,
                         label = "Video",
@@ -432,7 +466,7 @@ fun CallScreen(viewModel: CallingViewModel) {
                             .graphicsLayer(rotationZ = 135f),
                     )
                 }
-                if (call.isVideo) {
+                if (call.isVideo && !call.isScreenSharing) {
                     Box(modifier = Modifier.size(56.dp))
                 }
             }
@@ -538,7 +572,7 @@ fun IncomingCallScreen(viewModel: CallingViewModel, contact: Contact) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(text = "Incoming video call", color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp)
+            Text(text = "Incoming call", color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp)
             Spacer(modifier = Modifier.height(28.dp))
             Box(contentAlignment = Alignment.Center) {
                 Box(
