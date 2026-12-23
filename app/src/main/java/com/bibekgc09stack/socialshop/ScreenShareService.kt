@@ -13,7 +13,8 @@ import androidx.core.content.ContextCompat
 
 /**
  * Foreground service required before MediaProjection capture starts on Android 10+.
- * It is started when the user taps Share and stopped when sharing ends/cancels.
+ * Started only after the user grants screen-capture consent (Android 14+ requirement);
+ * stopped when sharing ends, is cancelled, or the call screen is closed.
  */
 class ScreenShareService : Service() {
 
@@ -45,12 +46,16 @@ class ScreenShareService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        val callback = onStarted
+        onStarted = null
+        callback?.invoke()
         return START_NOT_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        onStarted = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
@@ -59,12 +64,17 @@ class ScreenShareService : Service() {
         private const val CHANNEL_ID = "bsl_screen_share"
         private const val NOTIFICATION_ID = 4102
 
-        fun start(context: Context) {
+        /** Callback is invoked on the main thread after startForeground() has completed. */
+        private var onStarted: (() -> Unit)? = null
+
+        fun start(context: Context, onStarted: () -> Unit = {}) {
+            Companion.onStarted = onStarted
             val intent = Intent(context, ScreenShareService::class.java)
             ContextCompat.startForegroundService(context, intent)
         }
 
         fun stop(context: Context) {
+            onStarted = null
             context.stopService(Intent(context, ScreenShareService::class.java))
         }
     }
