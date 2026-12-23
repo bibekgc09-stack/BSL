@@ -32,10 +32,20 @@ jobs:
           ls "$ANDROID_SDK_ROOT/platforms" || true
           (yes | sdkmanager --licenses > /dev/null) || true
           if [ ! -d "$ANDROID_SDK_ROOT/platforms/android-37" ]; then
-            sdkmanager "platforms;android-37"
+            if [ -d "$ANDROID_SDK_ROOT/platforms/android-37.0" ]; then
+              ln -s android-37.0 "$ANDROID_SDK_ROOT/platforms/android-37"
+              echo "linked android-37 -> android-37.0"
+            else
+              sdkmanager "platforms;android-37.0" || sdkmanager "platforms;android-37" || true
+              if [ -d "$ANDROID_SDK_ROOT/platforms/android-37.0" ] && [ ! -d "$ANDROID_SDK_ROOT/platforms/android-37" ]; then
+                ln -s android-37.0 "$ANDROID_SDK_ROOT/platforms/android-37"
+              fi
+            fi
+          else
+            echo "platform android-37 pehle se installed hai"
           fi
           if [ ! -d "$ANDROID_SDK_ROOT/build-tools/37.0.0" ]; then
-            sdkmanager "build-tools;37.0.0"
+            sdkmanager "build-tools;37.0.0" || true
           fi
           ls "$ANDROID_SDK_ROOT/platforms"
 
@@ -48,7 +58,16 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: gradle bundleRelease --no-daemon --stacktrace -PSUPABASE_URL="$SUPABASE_URL" -PSUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          TURN_URL: ${{ secrets.TURN_URL }}
+          TURN_USERNAME: ${{ secrets.TURN_USERNAME }}
+          TURN_CREDENTIAL: ${{ secrets.TURN_CREDENTIAL }}
+        run: >
+          gradle bundleRelease --no-daemon --stacktrace
+          -PSUPABASE_URL="$SUPABASE_URL"
+          -PSUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          -PTURN_URL="$TURN_URL"
+          -PTURN_USERNAME="$TURN_USERNAME"
+          -PTURN_CREDENTIAL="$TURN_CREDENTIAL"
 
       - name: Verify AAB
         run: |
