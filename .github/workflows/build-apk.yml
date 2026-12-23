@@ -57,7 +57,16 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: gradle assembleRelease --no-daemon --stacktrace -PSUPABASE_URL="$SUPABASE_URL" -PSUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          TURN_URL: ${{ secrets.TURN_URL }}
+          TURN_USERNAME: ${{ secrets.TURN_USERNAME }}
+          TURN_CREDENTIAL: ${{ secrets.TURN_CREDENTIAL }}
+        run: >
+          gradle assembleRelease --no-daemon --stacktrace
+          -PSUPABASE_URL="$SUPABASE_URL"
+          -PSUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          -PTURN_URL="$TURN_URL"
+          -PTURN_USERNAME="$TURN_USERNAME"
+          -PTURN_CREDENTIAL="$TURN_CREDENTIAL"
 
       - name: Verify APK
         run: |

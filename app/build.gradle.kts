@@ -7,8 +7,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// Supabase config: pehle -P gradle property (CI secrets), warna local.properties file.
-// Dono blank hon to app demo mode me chalti hai (koi crash nahi).
+// Supabase + TURN config: pehle -P gradle property (CI secrets), warna local.properties file.
+// Khali hone par app demo mode me chalti hai (Supabase) ya sirf STUN use karti hai (TURN).
 val localProps = Properties().apply {
     val propsFile = rootProject.file("local.properties")
     if (propsFile.exists()) propsFile.inputStream().use { load(it) }
@@ -17,6 +17,12 @@ val supabaseUrl: String = (project.findProperty("SUPABASE_URL") as String?)
     ?: localProps.getProperty("SUPABASE_URL", "") ?: ""
 val supabaseAnonKey: String = (project.findProperty("SUPABASE_ANON_KEY") as String?)
     ?: localProps.getProperty("SUPABASE_ANON_KEY", "") ?: ""
+val turnUrl: String = (project.findProperty("TURN_URL") as String?)
+    ?: localProps.getProperty("TURN_URL", "") ?: ""
+val turnUsername: String = (project.findProperty("TURN_USERNAME") as String?)
+    ?: localProps.getProperty("TURN_USERNAME", "") ?: ""
+val turnCredential: String = (project.findProperty("TURN_CREDENTIAL") as String?)
+    ?: localProps.getProperty("TURN_CREDENTIAL", "") ?: ""
 
 android {
     namespace = "com.bibekgc09stack.socialshop"
@@ -33,6 +39,11 @@ android {
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
         buildConfigField("Boolean", "SUPABASE_CONFIGURED", "${supabaseUrl.isNotBlank() && supabaseAnonKey.isNotBlank()}")
+
+        buildConfigField("String", "TURN_URL", "\"$turnUrl\"")
+        buildConfigField("String", "TURN_USERNAME", "\"$turnUsername\"")
+        buildConfigField("String", "TURN_CREDENTIAL", "\"$turnCredential\"")
+        buildConfigField("Boolean", "TURN_CONFIGURED", "${turnUrl.isNotBlank() && turnUsername.isNotBlank() && turnCredential.isNotBlank()}")
     }
 
     buildTypes {
