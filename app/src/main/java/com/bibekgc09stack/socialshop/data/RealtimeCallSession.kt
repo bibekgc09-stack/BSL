@@ -1,6 +1,7 @@
 package com.bibekgc09stack.socialshop.data
 
 import android.content.Context
+import android.content.Intent
 import org.json.JSONObject
 import org.webrtc.SurfaceViewRenderer
 
@@ -12,6 +13,7 @@ class RealtimeCallSession(
     private val initiator: Boolean,
     isVideo: Boolean,
     onState: (String) -> Unit = {},
+    onScreenShareStopped: () -> Unit = {},
 ) {
     private lateinit var engine: WebRtcCallEngine
     private val signaling = CloudflareSignalingClient(
@@ -23,7 +25,7 @@ class RealtimeCallSession(
     )
 
     init {
-        engine = WebRtcCallEngine(context, signaling, isVideo, onState)
+        engine = WebRtcCallEngine(context, signaling, isVideo, onState, onScreenShareStopped)
         engine.connect(initiator)
     }
 
@@ -32,5 +34,7 @@ class RealtimeCallSession(
     fun setMicrophoneEnabled(enabled: Boolean) = engine.setMicrophoneEnabled(enabled)
     fun setCameraEnabled(enabled: Boolean) = engine.setCameraEnabled(enabled)
     fun switchCamera() = engine.switchCamera()
+    fun startScreenShare(permissionData: Intent?): Boolean = engine.startScreenShare(permissionData)
+    fun stopScreenShare() = engine.stopScreenShare()
     fun close() = engine.close()
 }

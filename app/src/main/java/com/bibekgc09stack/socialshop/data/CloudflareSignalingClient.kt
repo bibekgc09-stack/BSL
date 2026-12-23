@@ -1,11 +1,11 @@
 package com.bibekgc09stack.socialshop.data
 
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -32,10 +32,19 @@ class CloudflareSignalingClient(
     @Volatile private var socket: WebSocket? = null
 
     fun connect() {
-        val base = baseUrl.toHttpUrlOrNull()
+        // Accept https/http or wss/ws base URLs; OkHttp expects http(s) for WebSocket requests.
+        val normalized = baseUrl.trim().trimEnd('/').let { raw ->
+            when {
+                raw.startsWith("wss://", ignoreCase = true) -> "https://" + raw.substring(6)
+                raw.startsWith("ws://", ignoreCase = true) -> "http://" + raw.substring(5)
+                else -> raw
+            }
+        }
+        val base = normalized.toHttpUrlOrNull()
             ?: throw IllegalArgumentException("Invalid Cloudflare signaling URL")
+        val scheme = if (base.isHttps) "https" else "http"
         val url = base.newBuilder()
-            .scheme("https")
+            .scheme(scheme)
             .encodedPath("/")
             .addPathSegment("ws")
             .addPathSegment(roomId)
@@ -44,7 +53,7 @@ class CloudflareSignalingClient(
             .build()
 
         onState("connecting")
-        socket = http.newWebSocket(Request.Builder().url(url.toString().replaceFirst("https://", "wss://")).build(), object : WebSocketListener() {
+        socket = http.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 socket = webSocket
                 onState("connected")
@@ -57,13 +66,17 @@ class CloudflareSignalingClient(
                     .onFailure { onState("invalid signaling message") }
             }
 
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                webSocket.close(1000, null)
+            }
+
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                socket = null
+                if (socket === webSocket) socket = null
                 onState("closed")
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                socket = null
+                if (socket === webSocket) socket = null
                 onState("error: ${t.message ?: "connection failed"}")
             }
         })
@@ -76,10 +89,11 @@ class CloudflareSignalingClient(
     }
 
     fun disconnect() {
-        socket?.let {
+        val current = socket
+        socket = null
+        current?.let {
             it.send(JSONObject().put("type", "leave").toString())
             it.close(1000, "Leaving BSL call room")
         }
-        socket = null
     }
 }

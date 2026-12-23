@@ -1,6 +1,9 @@
 package com.bibekgc09stack.socialshop.data
 
 import android.content.Context
+import android.content.Intent
+import android.media.projection.MediaProjection
+import com.bibekgc09stack.socialshop.BuildConfig
 import org.json.JSONObject
 import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
@@ -13,29 +16,34 @@ import org.webrtc.IceCandidate
 import org.webrtc.MediaConstraints
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
+import org.webrtc.ScreenCapturerAndroid
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
 import org.webrtc.SurfaceTextureHelper
+import org.webrtc.SurfaceViewRenderer
 import org.webrtc.VideoSource
 import org.webrtc.VideoTrack
-import org.webrtc.SurfaceViewRenderer
 
 /**
  * Native 1:1 WebRTC media engine. Pair with CloudflareSignalingClient.
  * The caller initiates an offer; the other participant answers. TURN credentials
- * should be supplied by a trusted backend for reliable calls across restrictive NATs.
+ * are read from BuildConfig (Gradle properties / CI secrets) for reliability
+ * across restrictive NATs.
  */
 class WebRtcCallEngine(
     context: Context,
     private val signaling: CloudflareSignalingClient,
     private val enableVideo: Boolean,
     private val onState: (String) -> Unit = {},
+    private val onScreenShareStopped: () -> Unit = {},
 ) {
     private val appContext = context.applicationContext
     private val egl = EglBase.create()
     private val factory: PeerConnectionFactory
     private var peer: PeerConnection? = null
-    private var capturer: CameraVideoCapturer? = null
+    private var cameraCapturer: CameraVideoCapturer? = null
+    private var screenCapturer: ScreenCapturerAndroid? = null
+    private var screenShareActive = false
     private var textureHelper: SurfaceTextureHelper? = null
     private var videoSource: VideoSource? = null
     private var audioSource: AudioSource? = null
@@ -75,17 +83,23 @@ class WebRtcCallEngine(
             }
             "peer-joined" -> if (initiator) createOffer()
             "offer" -> {
-                val sdp = message.optString("sdp")
-                if (sdp.isNotBlank()) setRemoteAndAnswer(sdp)
+                // Caller creates the offer; ignore an echoed copy of our own offer.
+                if (!initiator) {
+                    val sdp = message.optString("sdp")
+                    if (sdp.isNotBlank()) setRemoteAndAnswer(sdp)
+                }
             }
             "answer" -> {
-                val sdp = message.optString("sdp")
-                if (sdp.isNotBlank()) setRemote(sdp, SessionDescription.Type.ANSWER)
+                if (initiator) {
+                    val sdp = message.optString("sdp")
+                    if (sdp.isNotBlank()) setRemote(sdp, SessionDescription.Type.ANSWER)
+                }
             }
             "ice-candidate" -> {
+                val sdpMid = if (message.isNull("sdpMid")) null else message.optString("sdpMid").takeIf { it.isNotBlank() }
                 val candidate = IceCandidate(
-                    message.optString("sdpMid").takeIf { it.isNotBlank() },
-                    message.optInt("sdpMLineIndex"),
+                    sdpMid,
+                    message.optInt("sdpMLineIndex", 0),
                     message.optString("candidate"),
                 )
                 if (candidate.sdp.isNotBlank()) {
@@ -97,6 +111,8 @@ class WebRtcCallEngine(
     }
 
     fun attachLocalRenderer(renderer: SurfaceViewRenderer) {
+        if (closed || localRenderer === renderer) return
+        localRenderer?.let { old -> localVideo?.removeSink(old) }
         localRenderer = renderer
         renderer.init(egl.eglBaseContext, null)
         renderer.setMirror(true)
@@ -104,6 +120,8 @@ class WebRtcCallEngine(
     }
 
     fun attachRemoteRenderer(renderer: SurfaceViewRenderer) {
+        if (closed || remoteRenderer === renderer) return
+        remoteRenderer?.let { old -> remoteVideo?.removeSink(old) }
         remoteRenderer = renderer
         renderer.init(egl.eglBaseContext, null)
         renderer.setMirror(false)
@@ -111,14 +129,90 @@ class WebRtcCallEngine(
     }
 
     fun setMicrophoneEnabled(enabled: Boolean) { localAudio?.setEnabled(enabled) }
-    fun setCameraEnabled(enabled: Boolean) { localVideo?.setEnabled(enabled) }
-    fun switchCamera() { capturer?.switchCamera(null) }
 
-    private fun createPeerConnection(): PeerConnection? {
-        val iceServers = listOf(
+    fun setCameraEnabled(enabled: Boolean) {
+        if (!screenShareActive) localVideo?.setEnabled(enabled)
+    }
+
+    fun switchCamera() {
+        if (!screenShareActive) cameraCapturer?.switchCamera(null)
+    }
+
+    /**
+     * Replaces camera frames with Android MediaProjection frames on the same video track.
+     * Returns false when video is not available for this call.
+     */
+    fun startScreenShare(permissionData: Intent?): Boolean {
+        if (closed || !enableVideo || permissionData == null) return false
+        if (screenShareActive) return true
+        val source = videoSource ?: return false
+        val helper = textureHelper ?: return false
+        val screen = ScreenCapturerAndroid(permissionData, object : MediaProjection.Callback() {
+            override fun onStop() {
+                if (closed || !screenShareActive) return
+                stopScreenShareInternal(restartCamera = true)
+                onState("screen share stopped")
+                onScreenShareStopped()
+            }
+        })
+        runCatching { cameraCapturer?.stopCapture() }
+        cameraCapturer?.dispose()
+        cameraCapturer = null
+        localVideo?.setEnabled(true)
+        val started = runCatching {
+            screen.initialize(helper, appContext, source.capturerObserver)
+            screen.startCapture(1280, 720, 24)
+        }.getOrDefault(false)
+        if (!started) {
+            runCatching { screen.stopCapture() }
+            screen.dispose()
+            startCameraCapture()
+            onState("screen share failed to start")
+            return false
+        }
+        screenCapturer = screen
+        screenShareActive = true
+        onState("screen sharing")
+        return true
+    }
+
+    fun stopScreenShare() {
+        if (!screenShareActive) return
+        stopScreenShareInternal(restartCamera = true)
+        onState("screen share stopped")
+    }
+
+    private fun stopScreenShareInternal(restartCamera: Boolean) {
+        screenShareActive = false
+        val screen = screenCapturer
+        screenCapturer = null
+        runCatching { screen?.stopCapture() }
+        runCatching { screen?.dispose() }
+        if (restartCamera && !closed) startCameraCapture()
+    }
+
+    private fun buildIceServers(): List<PeerConnection.IceServer> {
+        val servers = mutableListOf(
             PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
         )
-        val config = PeerConnection.RTCConfiguration(iceServers).apply {
+        if (BuildConfig.TURN_CONFIGURED) {
+            BuildConfig.TURN_URL.split(",")
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .forEach { url ->
+                    servers.add(
+                        PeerConnection.IceServer.builder(url)
+                            .setUsername(BuildConfig.TURN_USERNAME)
+                            .setPassword(BuildConfig.TURN_CREDENTIAL)
+                            .createIceServer(),
+                    )
+                }
+        }
+        return servers
+    }
+
+    private fun createPeerConnection(): PeerConnection? {
+        val config = PeerConnection.RTCConfiguration(buildIceServers()).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
         }
         return factory.createPeerConnection(config, object : PeerConnection.Observer {
@@ -159,22 +253,35 @@ class WebRtcCallEngine(
         peer?.addTrack(audioTrack, listOf("bsl-stream"))
 
         if (enableVideo) {
-        val enumerator = Camera2Enumerator(appContext)
-        val cameraName = enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
-            ?: enumerator.deviceNames.firstOrNull()
-        if (cameraName != null) {
-            capturer = enumerator.createCapturer(cameraName, null)
             val source = factory.createVideoSource(false)
             videoSource = source
-            val helper = SurfaceTextureHelper.create("BSL-Camera", egl.eglBaseContext)
-            textureHelper = helper
-            capturer?.initialize(helper, appContext, source.capturerObserver)
-            capturer?.startCapture(1280, 720, 24)
             val videoTrack = factory.createVideoTrack("bsl-video", source)
             localVideo = videoTrack
             peer?.addTrack(videoTrack, listOf("bsl-stream"))
+            if (!startCameraCapture()) {
+                onState("camera unavailable")
+            }
         }
+    }
+
+    private fun startCameraCapture(): Boolean {
+        if (closed) return false
+        val source = videoSource ?: return false
+        val enumerator = Camera2Enumerator(appContext)
+        val cameraName = enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
+            ?: enumerator.deviceNames.firstOrNull() ?: return false
+        val cam = enumerator.createCapturer(cameraName, null) ?: return false
+        val helper = textureHelper
+            ?: SurfaceTextureHelper.create("BSL-Camera", egl.eglBaseContext).also { textureHelper = it }
+        cam.initialize(helper, appContext, source.capturerObserver)
+        val started = runCatching { cam.startCapture(1280, 720, 24) }.getOrDefault(false)
+        if (!started) {
+            cam.dispose()
+            onState("camera failed to start")
+            return false
         }
+        cameraCapturer = cam
+        return true
     }
 
     private fun createOffer() {
@@ -238,9 +345,15 @@ class WebRtcCallEngine(
     fun close() {
         if (closed) return
         closed = true
-        runCatching { capturer?.stopCapture() }
-        capturer?.dispose()
+        screenShareActive = false
+        runCatching { screenCapturer?.stopCapture() }
+        screenCapturer?.dispose()
+        screenCapturer = null
+        runCatching { cameraCapturer?.stopCapture() }
+        cameraCapturer?.dispose()
+        cameraCapturer = null
         textureHelper?.dispose()
+        pendingRemoteIce.clear()
         localVideo?.let { track -> localRenderer?.let(track::removeSink) }
         remoteVideo?.let { track -> remoteRenderer?.let(track::removeSink) }
         localRenderer?.release()
