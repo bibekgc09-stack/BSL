@@ -187,22 +187,30 @@ fun CallScreen(viewModel: CallingViewModel) {
         if (!call.isScreenSharing) realtimeSession?.setCameraEnabled(!call.isCameraOff)
     }
 
-    // Screen share: foreground service pehle start (Android 10+ requirement), phir MediaProjection permission
+    // Screen share: pehle MediaProjection consent, phir foreground service start (Android 14+ rule)
     val projectionManager = remember {
         context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
     }
     val screenShareLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            val started = realtimeSession?.startScreenShare(result.data) == true
-            if (started) {
-                viewModel.setScreenSharing(true)
-                viewModel.showToast("Screen sharing started")
+            val permissionData = result.data
+            if (permissionData == null) {
+                viewModel.showToast("Screen share cancelled")
             } else {
-                ScreenShareService.stop(context)
-                viewModel.showToast("Screen sharing is not available for this call")
+                ScreenShareService.start(context) {
+                    mainHandler.post {
+                        val started = realtimeSession?.startScreenShare(permissionData) == true
+                        if (started) {
+                            viewModel.setScreenSharing(true)
+                            viewModel.showToast("Screen sharing started")
+                        } else {
+                            ScreenShareService.stop(context)
+                            viewModel.showToast("Screen sharing is not available for this call")
+                        }
+                    }
+                }
             }
         } else {
-            ScreenShareService.stop(context)
             viewModel.showToast("Screen share cancelled")
         }
     }
@@ -215,7 +223,6 @@ fun CallScreen(viewModel: CallingViewModel) {
         } else if (!call.isVideo) {
             viewModel.showToast("Screen sharing is available in video calls")
         } else {
-            ScreenShareService.start(context)
             screenShareLauncher.launch(projectionManager.createScreenCaptureIntent())
         }
     }
